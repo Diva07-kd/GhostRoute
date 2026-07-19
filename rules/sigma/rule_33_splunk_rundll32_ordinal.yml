@@ -1,0 +1,18 @@
+title: Splunk - Rundll32 Execution by Ordinal Number
+id: 33000000-0008-4000-8000-000000000033
+status: experimental
+description: Detects rundll32 executing export functions by ordinal number inspired by Splunk Security Content.
+author: GhostRoute / Splunk
+tags:
+  - attack.t1218.011
+  - attack.defense_evasion
+logsource:
+  category: process_creation
+detection:
+  selection:
+    process_name|contains: "rundll32.exe"
+    command_line|contains: "#"
+  condition: selection
+level: medium
+extra:
+  source: Splunk Security Content

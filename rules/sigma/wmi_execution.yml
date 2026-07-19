@@ -1,0 +1,12 @@
+title: WMI Command Execution
+id: 11a0b3c4-72de-412f-98ab-9c8812f10001
+description: Detects process execution via WMI command line utility or wmiprvse spawning command interpreters.
+level: high
+tags:
+  - attack.t1047
+detection:
+  selection1:
+    process_name|contains: 'wmic.exe'
+  selection2:
+    parent_process|contains: 'wmiprvse.exe'
+  condition: selection1 or selection2

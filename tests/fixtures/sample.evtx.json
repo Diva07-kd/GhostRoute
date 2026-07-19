@@ -1,0 +1,99 @@
+[
+  {
+    "EventID": "4624",
+    "TimeCreated": "2024-03-15T08:23:01.123Z",
+    "Computer": "WS01.corp.local",
+    "EventData": {
+      "SubjectUserName": "SYSTEM",
+      "TargetUserName": "jdoe",
+      "LogonType": "3",
+      "WorkstationName": "WS01",
+      "LogonId": "0x5f3a1",
+      "IpAddress": "192.168.1.50"
+    }
+  },
+  {
+    "EventID": "4625",
+    "TimeCreated": "2024-03-15T08:24:15.456Z",
+    "Computer": "WS01.corp.local",
+    "EventData": {
+      "SubjectUserName": "SYSTEM",
+      "TargetUserName": "administrator",
+      "LogonType": "3",
+      "WorkstationName": "WS02",
+      "LogonId": "0x0",
+      "IpAddress": "192.168.1.75",
+      "FailureReason": "%%2313"
+    }
+  },
+  {
+    "EventID": "4688",
+    "TimeCreated": "2024-03-15T08:25:30.789Z",
+    "Computer": "WS01.corp.local",
+    "EventData": {
+      "SubjectUserName": "jdoe",
+      "NewProcessName": "C:\\Windows\\System32\\cmd.exe",
+      "ParentProcessName": "C:\\Windows\\explorer.exe",
+      "CommandLine": "cmd.exe /c whoami",
+      "LogonId": "0x5f3a1"
+    }
+  },
+  {
+    "EventID": "4768",
+    "TimeCreated": "2024-03-15T08:26:00.001Z",
+    "Computer": "DC01.corp.local",
+    "EventData": {
+      "TargetUserName": "jdoe",
+      "TargetDomainName": "CORP",
+      "ServiceName": "krbtgt",
+      "IpAddress": "192.168.1.50",
+      "ResultCode": "0x0"
+    }
+  },
+  {
+    "EventID": "1",
+    "TimeCreated": "2024-03-15T08:27:11.222Z",
+    "Computer": "WS01.corp.local",
+    "EventData": {
+      "User": "CORP\\jdoe",
+      "Image": "C:\\Tools\\psexec.exe",
+      "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+      "CommandLine": "psexec \\\\WS02 cmd",
+      "LogonId": "0x5f3a1",
+      "ProcessGuid": "{abcd-1234}"
+    }
+  },
+  {
+    "EventID": "3",
+    "TimeCreated": "2024-03-15T08:28:45.333Z",
+    "Computer": "WS01.corp.local",
+    "EventData": {
+      "User": "CORP\\jdoe",
+      "Image": "C:\\Tools\\psexec.exe",
+      "DestinationHostname": "WS02.corp.local",
+      "DestinationIp": "192.168.1.75",
+      "DestinationPort": "445",
+      "Protocol": "tcp"
+    }
+  },
+  {
+    "EventID": "4697",
+    "TimeCreated": "2024-03-15T08:30:00.000Z",
+    "Computer": "WS02.corp.local",
+    "EventData": {
+      "SubjectUserName": "jdoe",
+      "ServiceName": "PSEXESVC",
+      "ServiceFileName": "C:\\Windows\\PSEXESVC.exe",
+      "ServiceType": "0x10",
+      "ServiceStartType": "3"
+    }
+  },
+  {
+    "EventID": "99999",
+    "TimeCreated": "2024-03-15T08:31:00.000Z",
+    "Computer": "WS01.corp.local",
+    "EventData": {
+      "SubjectUserName": "jdoe"
+    }
+  }
+]

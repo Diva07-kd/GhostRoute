@@ -1,0 +1,12 @@
+title: Scheduled Task Creation for Remote Execution
+id: 66f5a8b9-27cd-867e-43fa-e13367f60006
+description: Detects scheduled task creation via schtasks utility for persistence or remote command execution.
+level: medium
+tags:
+  - attack.t1053.005
+detection:
+  selection1:
+    process_name|contains: 'schtasks.exe'
+  selection2:
+    command_line|contains: '/create'
+  condition: selection1 and selection2

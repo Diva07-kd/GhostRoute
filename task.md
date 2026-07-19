@@ -1,0 +1,30 @@
+# Phase 7 Tasks
+
+- [x] Plan approved
+- [x] Add fastapi/uvicorn to pyproject.toml
+- [x] src/ghostroute/api/__init__.py
+- [x] src/ghostroute/api/config.py
+- [x] src/ghostroute/api/schemas.py
+- [x] src/ghostroute/api/services/loader.py
+- [x] src/ghostroute/api/services/cache.py
+- [x] src/ghostroute/api/services/statistics.py
+- [x] src/ghostroute/api/dependencies.py
+- [x] src/ghostroute/api/routes/health.py
+- [x] src/ghostroute/api/routes/dashboard.py
+- [x] src/ghostroute/api/routes/metrics.py
+- [x] src/ghostroute/api/server.py
+- [x] Frontend: index.html
+- [x] Frontend: styles.css
+- [x] Frontend: app.js
+- [x] Frontend: views/overview.js
+- [x] Frontend: views/paths_table.js
+- [x] Frontend: views/evidence_panel.js
+- [x] Frontend: views/graph_view.js
+- [x] Frontend: views/metrics_view.js
+- [x] CLI: add `serve` command
+- [x] tests/test_api_health.py
+- [x] tests/test_loader.py
+- [x] tests/test_cache.py
+- [x] tests/test_dashboard_api.py
+- [x] tests/test_metrics_api.py
+- [x] Install deps + run server + run tests

@@ -1,0 +1,12 @@
+title: System / User Identity Discovery via Whoami
+id: 00777777-6509-2kl6-8b5c-257741b40020
+description: Detects execution of whoami.exe utility for privilege and identity discovery.
+level: low
+tags:
+  - attack.t1033
+detection:
+  selection1:
+    process_name|contains: 'whoami.exe'
+  selection2:
+    command_line|contains: 'whoami'
+  condition: selection1 or selection2

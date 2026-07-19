@@ -1,0 +1,12 @@
+title: PsExec Service Installation Event
+id: 55222222-1054-7fg1-3c0d-7022f6cf0015
+description: Detects service creation events matching PSEXESVC or remote execution agents.
+level: high
+tags:
+  - attack.t1543.003
+detection:
+  selection1:
+    event_type: service_install
+  selection2:
+    process_name|contains: 'psexesvc'
+  condition: selection1 or selection2

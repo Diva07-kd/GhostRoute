@@ -1,0 +1,10 @@
+title: Kerberoasting Ticket Request Indicator
+id: c382a991-87ab-462a-bf31-8e01b456cf78
+description: Detects kerberos TGS requests that indicate potential Kerberoasting attempts.
+level: medium
+tags:
+  - attack.t1558.003
+detection:
+  selection:
+    event_type: kerberos_auth
+  condition: selection

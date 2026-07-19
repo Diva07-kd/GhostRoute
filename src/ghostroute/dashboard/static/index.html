@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GhostRoute — SOC Detection Platform</title>
+  <meta name="description" content="GhostRoute lateral-movement detection and reconstruction dashboard for SOC analysts" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- D3.js -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- ── Sidebar ─────────────────────────────────────────── -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="#00ff88" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name">GhostRoute</span>
+        <span class="brand-version">v7.0 · SOC Platform</span>
+      </div>
+    </div>
+
+    <nav class="nav-menu" role="navigation" aria-label="Main navigation">
+      <a class="nav-item active" href="#overview" id="nav-overview" onclick="navigate('overview')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/><rect x="14" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/><rect x="3" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/><rect x="14" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/></svg>
+        <span>Overview</span>
+      </a>
+      <a class="nav-item" href="#paths" id="nav-paths" onclick="navigate('paths')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 12h18M3 6h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>Attack Paths</span>
+        <span class="nav-badge" id="paths-badge">—</span>
+      </a>
+      <a class="nav-item" href="#graph" id="nav-graph" onclick="navigate('graph')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="5" r="2" stroke="currentColor" stroke-width="2"/><circle cx="5" cy="19" r="2" stroke="currentColor" stroke-width="2"/><circle cx="19" cy="19" r="2" stroke="currentColor" stroke-width="2"/><path d="M12 7v4M10.5 14.5L6.5 17M13.5 14.5L17.5 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>Entity Graph</span>
+      </a>
+      <a class="nav-item" href="#evidence" id="nav-evidence" onclick="navigate('evidence')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 12l2 2 4-4M21 12c0 4.97-4.03 9-9 9S3 16.97 3 12 7.03 3 12 3s9 4.03 9 9z" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>Evidence</span>
+        <span class="nav-badge" id="evidence-badge">—</span>
+      </a>
+      <a class="nav-item" href="#metrics" id="nav-metrics" onclick="navigate('metrics')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M18 20V10M12 20V4M6 20v-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>Metrics</span>
+      </a>
+      <a class="nav-item" href="#ingest" id="nav-ingest" onclick="navigate('ingest')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>Ingest Logs</span>
+      </a>
+    </nav>
+
+
+    <div class="sidebar-footer">
+      <div class="status-indicator" id="api-status-indicator">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">Connecting…</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ── Main ───────────────────────────────────────────── -->
+  <div class="main-wrapper">
+    <!-- Header -->
+    <header class="topbar" id="topbar">
+      <div class="topbar-left">
+        <button class="sidebar-toggle" id="sidebar-toggle" aria-label="Toggle sidebar" onclick="toggleSidebar()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 12h18M3 6h18M3 18h18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <div class="breadcrumb">
+          <span class="breadcrumb-root">GhostRoute</span>
+          <span class="breadcrumb-sep">›</span>
+          <span class="breadcrumb-current" id="breadcrumb-current">Overview</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="search-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input type="text" id="global-search" placeholder="Search entities, paths…" autocomplete="off" />
+        </div>
+        <button class="btn-icon" id="refresh-btn" title="Refresh data" onclick="refreshData()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M23 4v6h-6M1 20v-6h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="topbar-time" id="topbar-time"></div>
+      </div>
+    </header>
+
+    <!-- Content -->
+    <main class="content" id="main-content">
+      <div id="view-overview" class="view active"></div>
+      <div id="view-paths" class="view"></div>
+      <div id="view-graph" class="view"></div>
+      <div id="view-evidence" class="view"></div>
+      <div id="view-metrics" class="view"></div>
+      <div id="view-ingest" class="view"></div>
+    </main>
+  </div>
+
+  <!-- ── Evidence Detail Drawer ──────────────────────────── -->
+  <div class="drawer-overlay" id="drawer-overlay" onclick="closeDrawer()"></div>
+  <aside class="evidence-drawer" id="evidence-drawer">
+    <div class="drawer-header">
+      <h2 class="drawer-title">Evidence Detail</h2>
+      <button class="btn-icon" onclick="closeDrawer()" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <div class="drawer-body" id="drawer-body">
+      <!-- filled by JS -->
+    </div>
+  </aside>
+
+  <!-- ── Toast ──────────────────────────────────────────── -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- ── Scripts ────────────────────────────────────────── -->
+  <script src="/views/overview.js"></script>
+  <script src="/views/paths_table.js"></script>
+  <script src="/views/graph_view.js"></script>
+  <script src="/views/evidence_panel.js"></script>
+  <script src="/views/metrics_view.js"></script>
+  <script src="/views/ingest_view.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

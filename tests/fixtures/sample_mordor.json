@@ -1,0 +1,92 @@
+[
+  {
+    "@timestamp": "2024-01-10T14:23:01.123Z",
+    "winlog": {
+      "event_id": 4624,
+      "computer_name": "VICTIM01.lab.local",
+      "channel": "Security",
+      "event_data": {
+        "SubjectUserName": "VICTIM01$",
+        "TargetUserName": "alice",
+        "LogonType": "3",
+        "WorkstationName": "ATTACKER",
+        "LogonId": "0x1a2b3"
+      },
+      "user": { "name": "alice", "domain": "LAB" }
+    },
+    "host": { "name": "VICTIM01.lab.local" },
+    "tags": ["T1550.002"],
+    "metadata": { "attack_technique": "T1550.002" }
+  },
+  {
+    "@timestamp": "2024-01-10T14:24:00.456Z",
+    "winlog": {
+      "event_id": 4688,
+      "computer_name": "VICTIM01.lab.local",
+      "channel": "Security",
+      "event_data": {
+        "SubjectUserName": "alice",
+        "NewProcessName": "C:\\Windows\\System32\\cmd.exe",
+        "ParentProcessName": "C:\\Windows\\System32\\services.exe",
+        "CommandLine": "cmd.exe /c net user /domain",
+        "LogonId": "0x1a2b3"
+      }
+    },
+    "host": { "name": "VICTIM01.lab.local" },
+    "tags": ["T1059.003"],
+    "metadata": { "attack_technique": "T1059.003" }
+  },
+  {
+    "@timestamp": "2024-01-10T14:25:10.789Z",
+    "winlog": {
+      "event_id": 1,
+      "computer_name": "VICTIM01.lab.local",
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "event_data": {
+        "User": "LAB\\alice",
+        "Image": "C:\\Tools\\mimikatz.exe",
+        "ParentImage": "C:\\Windows\\System32\\cmd.exe",
+        "CommandLine": "mimikatz.exe sekurlsa::logonpasswords",
+        "LogonId": "0x1a2b3",
+        "ProcessGuid": "{abcd-5678}"
+      }
+    },
+    "host": { "name": "VICTIM01.lab.local" },
+    "tags": ["T1003.001"],
+    "metadata": { "attack_technique": "T1003.001" }
+  },
+  {
+    "@timestamp": "2024-01-10T14:26:30.001Z",
+    "winlog": {
+      "event_id": 3,
+      "computer_name": "VICTIM01.lab.local",
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "event_data": {
+        "User": "LAB\\alice",
+        "Image": "C:\\Tools\\lateral_tool.exe",
+        "DestinationHostname": "VICTIM02.lab.local",
+        "DestinationIp": "10.10.10.20",
+        "DestinationPort": "445"
+      }
+    },
+    "host": { "name": "VICTIM01.lab.local" },
+    "tags": ["T1021.002"],
+    "metadata": { "attack_technique": "T1021.002" }
+  },
+  {
+    "@timestamp": "2024-01-10T14:27:55.222Z",
+    "winlog": {
+      "event_id": 4625,
+      "computer_name": "VICTIM02.lab.local",
+      "channel": "Security",
+      "event_data": {
+        "SubjectUserName": "SYSTEM",
+        "TargetUserName": "bob",
+        "LogonType": "3",
+        "WorkstationName": "VICTIM01",
+        "FailureReason": "%%2313"
+      }
+    },
+    "host": { "name": "VICTIM02.lab.local" }
+  }
+]

@@ -1,0 +1,18 @@
+title: Microsoft Sentinel - Anomalous Valid Account Logon
+id: 26000000-0001-4000-8000-000000000026
+status: experimental
+description: Detects valid account logon exhibiting anomalous location/attributes derived from Microsoft Sentinel Analytics rules.
+author: GhostRoute / Sentinel
+tags:
+  - attack.t1078
+  - attack.defense_evasion
+logsource:
+  category: logon
+detection:
+  selection:
+    event_type: logon
+    command_line|contains: "impossible_travel"
+  condition: selection
+level: high
+extra:
+  source: Microsoft Sentinel Analytics Rules

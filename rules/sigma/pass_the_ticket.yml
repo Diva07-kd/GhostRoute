@@ -1,0 +1,12 @@
+title: Pass-The-Ticket Kerberos Injection
+id: 55e4f7a8-16bc-756d-32ef-d02256f50005
+description: Detects Kerberos ticket reuse and injection via Mimikatz or Rubeus utilities.
+level: high
+tags:
+  - attack.t1550.003
+detection:
+  selection1:
+    command_line|contains: 'kerberos::ptt'
+  selection2:
+    command_line|contains: 'rubeus.exe ptt'
+  condition: selection1 or selection2

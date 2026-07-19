@@ -1,0 +1,12 @@
+title: Rundll32 DLL Payload Execution
+id: 99c8dbfc-5aff-19ab-76cd-146690f90009
+description: Detects execution of rundll32.exe launching ordinal or inline DLL functions.
+level: medium
+tags:
+  - attack.t1218.011
+detection:
+  selection1:
+    process_name|contains: 'rundll32.exe'
+  selection2:
+    command_line|contains: 'dll'
+  condition: selection1 and selection2

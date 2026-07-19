@@ -1,0 +1,10 @@
+title: Remote Service Creation
+id: f456a003-88bc-495a-b67f-8d20b1712a32
+description: Detects the installation of a new service, which is a common lateral movement or persistence technique.
+level: medium
+tags:
+  - attack.t1543.003
+detection:
+  selection:
+    event_type: service_install
+  condition: selection

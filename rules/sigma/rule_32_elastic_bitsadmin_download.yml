@@ -1,0 +1,18 @@
+title: Elastic - BITSAdmin Job Download Cradle
+id: 32000000-0007-4000-8000-000000000032
+status: experimental
+description: Detects bitsadmin downloading remote payloads inspired by Elastic Detection Rules.
+author: GhostRoute / Elastic
+tags:
+  - attack.t1197
+  - attack.defense_evasion
+logsource:
+  category: process_creation
+detection:
+  selection:
+    process_name|contains: "bitsadmin.exe"
+    command_line|contains: "/transfer"
+  condition: selection
+level: high
+extra:
+  source: Elastic Detection Rules

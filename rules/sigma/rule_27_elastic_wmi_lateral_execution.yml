@@ -1,0 +1,18 @@
+title: Elastic - WMI Process Spawning Remote Payload
+id: 27000000-0002-4000-8000-000000000027
+status: experimental
+description: Detects Wmic process spawning remote commands or scripts inspired by Elastic Endpoint Detection Rules.
+author: GhostRoute / Elastic
+tags:
+  - attack.t1047
+  - attack.execution
+logsource:
+  category: process_creation
+detection:
+  selection:
+    parent_process|contains: "wmiprvse.exe"
+    command_line|contains: "powershell"
+  condition: selection
+level: high
+extra:
+  source: Elastic Detection Rules

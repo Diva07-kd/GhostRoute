@@ -1,0 +1,12 @@
+title: Pass-The-Hash NTLM Authentication
+id: 44d3e6f7-05ab-645c-21de-cf1145f40004
+description: Detects NTLM authentication anomalies associated with Pass-The-Hash lateral movement.
+level: high
+tags:
+  - attack.t1550.002
+detection:
+  selection1:
+    command_line|contains: 'sekurlsa::pth'
+  selection2:
+    command_line|contains: 'pth'
+  condition: selection1 or selection2

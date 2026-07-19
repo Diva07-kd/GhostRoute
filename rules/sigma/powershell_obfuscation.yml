@@ -1,0 +1,12 @@
+title: Encoded PowerShell Command Line Execution
+id: 44111111-0f43-6ef0-2bfc-6911e5be0014
+description: Detects PowerShell process execution with encoded command flags (-enc, -encodedcommand).
+level: high
+tags:
+  - attack.t1059.001
+detection:
+  selection1:
+    process_name|contains: 'powershell.exe'
+  selection2:
+    command_line|contains: '-enc'
+  condition: selection1 and selection2

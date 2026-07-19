@@ -1,0 +1,12 @@
+title: Administrative Network Share Access
+id: 99666666-5498-1jk5-7a4b-146630a30019
+description: Detects connection or access to administrative network shares (ADMIN$, C$).
+level: medium
+tags:
+  - attack.t1021.002
+detection:
+  selection1:
+    command_line|contains: 'admin$'
+  selection2:
+    command_line|contains: 'c$'
+  condition: selection1 or selection2

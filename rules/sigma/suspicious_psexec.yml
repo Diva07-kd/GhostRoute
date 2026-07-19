@@ -1,0 +1,12 @@
+title: Suspicious PsExec Execution
+id: 5a8e0f6c-823d-4952-bf6d-8d48b17b8f9e
+description: Detects command line executions or service installs typical of PsExec lateral movement.
+level: high
+tags:
+  - attack.t1021.002
+detection:
+  selection1:
+    process_name|endswith: '\psexesvc.exe'
+  selection2:
+    command_line|contains: 'psexec'
+  condition: selection1 or selection2

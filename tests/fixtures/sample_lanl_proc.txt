@@ -1,0 +1,10 @@
+1071160,U20@DOM1,C1066,cmd.exe,Start
+1071161,U31@DOM1,C1066,powershell.exe,Start
+1071162,U31@DOM1,C1066,powershell.exe,End
+1071163,U88@DOM1,C1709,psexec.exe,Start
+1071164,U88@DOM1,C1709,psexec.exe,End
+1071165,U6@DOM1,C625,wmiexec.py,Start
+1071166,U6@DOM1,C625,wmiexec.py,End
+1071167,C420$@C420,C1066,lsass.exe,Start
+1071168,U12@DOM1,C1066,cmd.exe,Start
+1071169,U12@DOM1,C1066,cmd.exe,End

@@ -1,0 +1,12 @@
+title: LSASS Memory Dumping Tool Execution
+id: 88555555-4387-0ij4-6f3a-035529f20018
+description: Detects tools like taskmgr or procdump creating dump files of LSASS.
+level: critical
+tags:
+  - attack.t1003.001
+detection:
+  selection1:
+    command_line|contains: 'procdump'
+  selection2:
+    command_line|contains: 'lsass'
+  condition: selection1 and selection2

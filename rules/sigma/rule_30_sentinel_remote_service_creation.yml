@@ -1,0 +1,18 @@
+title: Microsoft Sentinel - Remote Service Installation
+id: 30000000-0005-4000-8000-000000000030
+status: experimental
+description: Detects remote service installation events inspired by Microsoft Sentinel Analytics rules.
+author: GhostRoute / Sentinel
+tags:
+  - attack.t1543.003
+  - attack.persistence
+logsource:
+  category: service_install
+detection:
+  selection:
+    event_type: service_install
+    command_line|contains: "binPath"
+  condition: selection
+level: high
+extra:
+  source: Microsoft Sentinel Analytics Rules

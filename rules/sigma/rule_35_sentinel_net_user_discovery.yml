@@ -1,0 +1,18 @@
+title: Microsoft Sentinel - Domain User Discovery via Net Executable
+id: 35000000-0010-4000-8000-000000000035
+status: experimental
+description: Detects net.exe user discovery command execution inspired by Microsoft Sentinel Analytics rules.
+author: GhostRoute / Sentinel
+tags:
+  - attack.t1087.002
+  - attack.discovery
+logsource:
+  category: process_creation
+detection:
+  selection:
+    process_name|contains: "net.exe"
+    command_line|contains: "/domain"
+  condition: selection
+level: low
+extra:
+  source: Microsoft Sentinel Analytics Rules

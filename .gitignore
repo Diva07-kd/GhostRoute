@@ -1,0 +1,26 @@
+# Large datasets
+datasets/
+
+# Models
+models/
+
+# Outputs
+output/
+out/
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Database
+*.db
+
+# Logs
+*.log
+
+# Archives
+*.zip
+*.7z
+*.rar

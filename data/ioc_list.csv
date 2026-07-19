@@ -1,0 +1,21 @@
+type,value,score,description
+ip,185.220.101.45,1.0,Known Tor exit node / C2 relay
+ip,195.178.110.106,0.9,APT28 infrastructure (public reporting)
+ip,91.108.4.212,0.95,Cobalt Strike C2 - publicly reported
+ip,198.51.100.1,0.3,TEST-NET (RFC 5737) - suspicious in production logs
+ip,45.33.32.156,0.7,Shodan crawler / scanner
+ip,80.82.77.139,0.7,Shodan scanner (onyphe.net)
+ip,94.102.49.190,0.8,GreyNoise mass scanner
+ip,71.6.158.166,0.8,Shodan: known scanner
+domain,evil.example.com,1.0,Example malicious domain (placeholder)
+domain,malware-c2.top,0.95,Known C2 DGA-style domain
+domain,update.microsoft.com.evil.ru,0.98,Typosquatting Microsoft update domain
+domain,raw.githubusercontent.com,0.3,Legitimate but commonly abused for payload delivery
+domain,pastebin.com,0.3,Commonly abused for payload staging
+domain,transfer.sh,0.5,File transfer service abused by threat actors
+domain,ngrok.io,0.6,Tunnel service commonly abused for C2
+domain,ipinfo.io,0.4,IP lookup service - suspicious in unexpected processes
+domain,checkip.dyndns.org,0.4,IP lookup - used by malware for geo-awareness
+hash,44d88612fea8a8f36de82e1278abb02f,0.95,EICAR test file MD5 (for testing IOC matching)
+hash,275a021bbfb6489e54d471899f7db9d1693986de,0.95,EICAR test file SHA1 (for testing IOC matching)
+hash,3395856ce81f2b7382dee72602f798b642f14d5,0.95,EICAR test SHA256 (test only)

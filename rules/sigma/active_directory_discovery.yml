@@ -1,0 +1,12 @@
+title: Active Directory Domain Discovery
+id: 22fbffff-8d21-4cde-09fa-4799c3fc0012
+description: Detects enumeration of Active Directory domain groups or users via net commands.
+level: medium
+tags:
+  - attack.t1087.002
+detection:
+  selection1:
+    command_line|contains: 'net group "domain admins"'
+  selection2:
+    command_line|contains: 'net user /domain'
+  condition: selection1 or selection2

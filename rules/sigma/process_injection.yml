@@ -1,0 +1,10 @@
+title: Process Injection Indicator
+id: a778be11-89ab-472a-9f5a-8b11c00fcc02
+description: Detects command lines typical of process injection methods.
+level: high
+tags:
+  - attack.t1055
+detection:
+  selection:
+    command_line|contains: 'inject'
+  condition: selection

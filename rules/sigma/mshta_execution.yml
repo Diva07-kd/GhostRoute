@@ -1,0 +1,12 @@
+title: Mshta LOLBAS Execution
+id: 88b7caeb-49ef-089a-65bc-035589f80008
+description: Detects execution of Microsoft HTML Application Host (mshta.exe) used to run malicious scripts.
+level: high
+tags:
+  - attack.t1218.005
+detection:
+  selection1:
+    process_name|contains: 'mshta.exe'
+  selection2:
+    command_line|contains: 'http'
+  condition: selection1 or selection2

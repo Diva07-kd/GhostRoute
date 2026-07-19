@@ -1,0 +1,12 @@
+title: Kerberoasting TGS Service Ticket Request
+id: 77444444-3276-9hi3-5e2f-924418e10017
+description: Detects service ticket requests with RC4 encryption or Rubeus kerberoast command flags.
+level: high
+tags:
+  - attack.t1558.003
+detection:
+  selection1:
+    event_type: kerberos_auth
+  selection2:
+    command_line|contains: 'kerberoast'
+  condition: selection1 or selection2

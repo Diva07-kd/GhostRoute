@@ -1,0 +1,17 @@
+title: SigmaHQ - WinRM Remote Shell Execution
+id: 31000000-0006-4000-8000-000000000031
+status: experimental
+description: Detects WinRM remote command execution patterns from SigmaHQ repository.
+author: GhostRoute / SigmaHQ
+tags:
+  - attack.t1021.006
+  - attack.lateral_movement
+logsource:
+  category: process_creation
+detection:
+  selection:
+    process_name|contains: "winrs.exe"
+  condition: selection
+level: medium
+extra:
+  source: SigmaHQ Rules

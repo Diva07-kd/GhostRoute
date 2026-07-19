@@ -1,0 +1,12 @@
+title: DLL Load Hijacking Anomaly
+id: 11eaebee-7c10-3bcd-98ef-3688b2fb0011
+description: Detects DLL side-loading or search-order hijacking in non-standard directories.
+level: medium
+tags:
+  - attack.t1574.001
+detection:
+  selection1:
+    command_line|contains: 'sideload'
+  selection2:
+    command_line|contains: 'dllhost'
+  condition: selection1 or selection2

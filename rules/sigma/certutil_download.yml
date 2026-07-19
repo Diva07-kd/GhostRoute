@@ -1,0 +1,12 @@
+title: Certutil Utility File Download
+id: 00d9ecad-6b0f-2abc-87de-2577a1fa0010
+description: Detects Certutil downloading remote files or decoding base64 payloads.
+level: high
+tags:
+  - attack.t1105
+detection:
+  selection1:
+    process_name|contains: 'certutil.exe'
+  selection2:
+    command_line|contains: '-urlcache'
+  condition: selection1 and selection2

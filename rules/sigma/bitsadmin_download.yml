@@ -1,0 +1,12 @@
+title: BITSAdmin File Ingress Transfer
+id: 77a6b9ca-38de-978f-54ab-f24478f70007
+description: Detects the use of BITSAdmin background intelligent transfer service to download payload files.
+level: high
+tags:
+  - attack.t1197
+detection:
+  selection1:
+    process_name|contains: 'bitsadmin.exe'
+  selection2:
+    command_line|contains: '/transfer'
+  condition: selection1 and selection2

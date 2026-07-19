@@ -1,0 +1,12 @@
+title: WinRM Remote Command Execution
+id: 22b1c4d5-83ef-423a-09bc-ad9923f20002
+description: Detects remote execution and administrative sessions initiated via Windows Remote Management (WinRM).
+level: high
+tags:
+  - attack.t1021.006
+detection:
+  selection1:
+    process_name|contains: 'wsmprovhost.exe'
+  selection2:
+    command_line|contains: 'winrm'
+  condition: selection1 or selection2

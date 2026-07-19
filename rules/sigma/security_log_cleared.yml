@@ -1,0 +1,12 @@
+title: Windows Security Event Log Cleared
+id: 33000000-9e32-5def-1afb-5800d4ad0013
+description: Detects clearing of Windows Event Logs (EventID 1102 / wevtutil).
+level: high
+tags:
+  - attack.t1070.001
+detection:
+  selection1:
+    process_name|contains: 'wevtutil.exe'
+  selection2:
+    command_line|contains: 'cl security'
+  condition: selection1 and selection2

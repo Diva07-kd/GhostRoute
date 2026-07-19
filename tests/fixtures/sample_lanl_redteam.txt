@@ -1,0 +1,5 @@
+1071200,U6@DOM1,U6@C1066,C1066,C1066,Kerberos,Network,LogOn,PassTheHash
+1071250,U6@DOM1,U6@C625,C1066,C625,Kerberos,Network,TGS,PassTheTicket
+1071300,U6@DOM1,U79@C810,C625,C810,Kerberos,Network,LogOn,PassTheHash
+1071400,U6@DOM1,U79@C920,C810,C920,Kerberos,Network,TGT,PassTheTicket
+1071500,U6@DOM1,U79@C310,C920,C310,Kerberos,Network,LogOn,PassTheHash

@@ -1,0 +1,12 @@
+title: RDP Remote Desktop Execution
+id: 33c2d5e6-94fa-534b-10cd-be0034f30003
+description: Detects remote interactive logon sessions and Client Process execution originating from Remote Desktop Protocol.
+level: medium
+tags:
+  - attack.t1021.001
+detection:
+  selection1:
+    process_name|contains: 'mstsc.exe'
+  selection2:
+    command_line|contains: 'mstsc'
+  condition: selection1 or selection2
