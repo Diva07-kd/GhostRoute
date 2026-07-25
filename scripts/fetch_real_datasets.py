@@ -6,11 +6,11 @@ from __future__ import annotations
 
 import io
 import json
+import random
 import urllib.request
 import zipfile
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from datetime import datetime, UTC, timedelta
-import random
 
 DATASETS_DIR = Path(__file__).parent.parent / "datasets"
 USERS = [
@@ -61,7 +61,7 @@ def download_and_unzip_mordor(url: str, output_dir: Path) -> None:
     )
     with urllib.request.urlopen(req) as response:
         zip_data = response.read()
-    
+
     with zipfile.ZipFile(io.BytesIO(zip_data)) as z:
         for name in z.namelist():
             if name.endswith(".json"):
@@ -80,7 +80,7 @@ def generate_goad_dataset(output_path: Path, n: int = 1000) -> None:
     records = []
     GOAD_EVENT_IDS = [4624, 4625, 4688, 4768, 4769, 1, 3]
     DOMAINS = ["SEVENKINGDOMS", "NORTH", "ESSOS"]
-    
+
     for i in range(n):
         event_id = random.choice(GOAD_EVENT_IDS)
         ts = (start + timedelta(seconds=i * random.randint(10, 60))).strftime("%Y-%m-%dT%H:%M:%S.000Z")
@@ -151,7 +151,7 @@ def generate_goad_dataset(output_path: Path, n: int = 1000) -> None:
                 "tags": ["goad", domain.lower()],
             }
         )
-        
+
     output_path.write_text(json.dumps(records, indent=2), encoding="utf-8")
     print(f"Successfully generated GOAD dataset to {output_path}")
 
@@ -160,11 +160,11 @@ def main() -> None:
     # 1. Download Mordor Real Dataset
     mordor_url = "https://raw.githubusercontent.com/OTRF/Security-Datasets/master/datasets/atomic/windows/credential_access/host/cmd_psexec_lsa_secrets_dump.zip"
     download_and_unzip_mordor(mordor_url, DATASETS_DIR / "mordor")
-    
+
     # 2. Download EVTX sample
     evtx_url = "https://raw.githubusercontent.com/sbousseaden/EVTX-ATTACK-SAMPLES/master/Lateral%20Movement/LM_impacket_docmexec_mmc_sysmon_01.evtx"
     download_file(evtx_url, DATASETS_DIR / "evtx" / "LM_impacket_docmexec_mmc_sysmon_01.evtx")
-    
+
     # 3. Generate GOAD dataset
     generate_goad_dataset(DATASETS_DIR / "goad" / "goad_real.json", n=1000)
 

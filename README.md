@@ -207,6 +207,14 @@ ghostroute/
 
 ---
 
+## Scientific Realignment: ML-Assisted Reconstruction
+
+GhostRoute operates on a hybrid architecture. It is scientifically realigned as follows:
+- **Graph Traversal & Path Reconstruction**: Entirely deterministic. Traversal is performed using depth-first search (DFS) over time-respecting security session sequences.
+- **Machine Learning Role**: Machine Learning (such as the Campaign Continuity Model and Isolation Forest models) **assists** reconstruction by predicting transition likelihoods between sessions, flagging anomalies, and providing probabilistic weights to calibrate overall route confidence. Machine learning does *not* independently reconstruct or hallucinate paths.
+
+---
+
 ## License
 
 MIT — see `LICENSE` for details.

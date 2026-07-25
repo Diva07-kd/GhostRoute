@@ -254,3 +254,11 @@ uv run pytest
 GhostRoute is positioned to proceed to **Phase 4 (Graph Engine)**:
 1. **Graph Construction**: Building directed entity-interaction graphs $G = (V, E)$ from `CanonicalEvent` and `DetectionResult` streams, where nodes $V$ represent hosts/accounts and edges $E$ represent logons, process executions, or network connections.
 2. **Path Reconstruction & Evidence Chain**: Chaining anomalous edges into attack paths to reconstruct complete lateral movement timelines for SOC analysts.
+
+---
+
+## 8. Research Realignment: ML-Assisted Reconstruction
+
+GhostRoute operates on a hybrid architecture. The role of Machine Learning is scientifically bounded as follows:
+- **Graph Traversal & Path Reconstruction**: Entirely deterministic. Traversal is performed using depth-first search (DFS) over time-respecting security session sequences.
+- **Machine Learning Role**: Machine Learning (such as the Campaign Continuity Model and Isolation Forest models) **assists** reconstruction by predicting transition likelihoods between sessions, flagging anomalies, and providing probabilistic weights to calibrate overall route confidence. Machine learning does *not* independently reconstruct or hallucinate paths.

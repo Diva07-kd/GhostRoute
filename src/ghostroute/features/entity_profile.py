@@ -3,33 +3,6 @@ GhostRoute — Entity Profile Store (Phase 2)
 =============================================
 `EntityProfileStore` maintains per-entity running state for causal feature
 computation. It is the heart of the leakage-safety guarantee.
-
-THE READ-BEFORE-WRITE CONTRACT
--------------------------------
-For any event E being featurized, the pipeline MUST call:
-
-    1. features = store.get_*(...)   ← read BEFORE recording E
-    2. store.record_event(E)         ← write AFTER reading
-
-This ensures the feature values for E reflect only the history that existed
-at the instant E occurred — never E's own occurrence, never any later event.
-
-This class does NOT enforce timestamp ordering internally. It trusts the
-caller (featurize.py) to feed it events in ascending timestamp order.
-Feeding out-of-order events will silently produce wrong feature values —
-there is no exception raised, because defensive sorting here would mask bugs
-in the featurize layer. The featurize layer is responsible for sorting.
-
-TESTING THIS CONTRACT
----------------------
-`tests/test_no_lookahead_leakage.py` contains a regression test that will
-fail if this contract is violated by any future "optimisation" that
-pre-aggregates over the whole dataset.
-
-SCOPE ISOLATION
----------------
-Each `EntityProfileStore` instance is scoped to ONE featurize_file() call.
-Never share a single store instance across multiple files or source types.
 """
 
 from __future__ import annotations
@@ -38,6 +11,8 @@ from collections import defaultdict
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+import networkx as nx
+
 if TYPE_CHECKING:
     from ghostroute.schema.canonical_event import CanonicalEvent
 
@@ -45,114 +20,70 @@ if TYPE_CHECKING:
 class EntityProfileStore:
     """
     In-memory, causal running state for per-entity behavioural features.
-
-    All state is keyed by entity identifier strings (src_entity).
-    No I/O, no external dependencies, no datetime parsing — pure counting.
-
-    Usage
-    -----
-    ::
-
-        store = EntityProfileStore()
-
-        for event in sorted_events:
-            # 1. READ (before recording the current event)
-            count = store.get_pair_count(event.src_entity, event.dst_entity)
-            fanout = store.get_dst_fanout(event.src_entity)
-            # ... build FeatureVector ...
-
-            # 2. WRITE (after reading — order is mandatory)
-            store.record_event(event)
+    Maintains all timeline and graph states causally to prevent lookahead leakage.
     """
 
     def __init__(self) -> None:
-        # (src_entity, dst_entity) → count of prior occurrences
-        # dst_entity may be None (local events with no destination)
+        # Core previous counts
         self._pair_counts: dict[tuple[str, str | None], int] = defaultdict(int)
-
-        # (src_entity, process_name) → count of prior occurrences
         self._process_counts: dict[tuple[str, str], int] = defaultdict(int)
-
-        # (src_entity, event_type_value) → count of prior occurrences
-        # store event_type.value (str) rather than the enum to avoid import coupling
         self._event_type_counts: dict[tuple[str, str], int] = defaultdict(int)
-
-        # src_entity → UTC datetime of its most recently recorded event
         self._entity_last_seen: dict[str, datetime] = {}
-
-        # src_entity → set of distinct dst_entities seen in prior events
-        # None dst_entity is excluded from fanout (no destination = no lateral reach)
         self._entity_dst_seen: dict[str, set[str]] = defaultdict(set)
+
+        # --- Mistake 3 Behavioral/Temporal/Process States ---
+        # Timeline lists of datetimes per source entity
+        self._entity_timestamps: dict[str, list[datetime]] = defaultdict(list)
+        self._entity_logon_timestamps: dict[str, list[datetime]] = defaultdict(list)
+
+        # Logon/Authentication statistics
+        self._entity_failed_logins: dict[str, int] = defaultdict(int)
+        self._entity_successful_logins: dict[str, int] = defaultdict(int)
+
+        # Last seen event occurrences
+        self._user_last_seen: dict[str, datetime] = {}
+        self._host_last_seen: dict[str, datetime] = {}
+        self._lateral_movement_timestamps: list[datetime] = []
+
+        # Tool executions & events counts
+        self._admin_tool_counts: dict[str, int] = defaultdict(int)
+        self._service_creation_counts: dict[str, int] = defaultdict(int)
+        self._remote_execution_counts: dict[str, int] = defaultdict(int)
+        self._credential_access_counts: dict[str, int] = defaultdict(int)
+
+        # Process lineage and consistency state
+        self._parent_child_pairs: dict[str, set[str]] = defaultdict(set)
+        self._process_lineage: dict[str, str] = {}
+        self._process_spawn_counts: dict[str, int] = defaultdict(int)
+        self._last_command: dict[str, str] = {}
+        # process transitions: (parent, child) -> count
+        self._process_transitions: dict[tuple[str, str], int] = defaultdict(int)
+
+        # Causal NetworkX MultiDiGraph representing history up to current event
+        self.running_graph = nx.MultiDiGraph()
 
     # ------------------------------------------------------------------
     # READ methods — call these BEFORE record_event()
     # ------------------------------------------------------------------
 
     def get_pair_count(self, src: str, dst: str | None) -> int:
-        """
-        Return how many times (src, dst) occurred BEFORE the current event.
-
-        Parameters
-        ----------
-        src: source entity identifier
-        dst: destination entity identifier, or None for local events
-
-        Returns
-        -------
-        int — 0 if never seen before (pair is novel)
-        """
         return self._pair_counts[(src, dst)]
 
     def get_pair_is_novel(self, src: str, dst: str | None) -> bool:
-        """True if this (src, dst) pair has never been seen before this event."""
         return self._pair_counts[(src, dst)] == 0
 
     def get_process_count(self, src: str, process_name: str | None) -> int | None:
-        """
-        Return how many times src_entity has run process_name before this event.
-
-        Returns None if process_name is None (the source event lacked process context).
-        Returning None is correct — a zero would falsely imply the process was seen
-        before but with zero occurrences, which is meaningless.
-        """
         if process_name is None:
             return None
         return self._process_counts[(src, process_name)]
 
     def get_dst_fanout(self, src: str) -> int:
-        """
-        Return the count of DISTINCT destination entities src has reached
-        in its prior history.
-
-        Returns 0 for an entity that has never connected to any destination,
-        or that has only produced local (no dst_entity) events.
-        """
         return len(self._entity_dst_seen[src])
 
     def get_event_type_count(self, src: str, event_type_value: str) -> int:
-        """
-        Return how many times this event_type has occurred for src before this event.
-
-        Parameters
-        ----------
-        event_type_value: the string value of an EventType enum member
-                          (e.g. "logon", "process_create")
-        """
         return self._event_type_counts[(src, event_type_value)]
 
     def get_seconds_since_last(self, src: str, current_ts: datetime) -> float | None:
-        """
-        Return elapsed seconds since the previous event for src_entity.
-
-        Returns None if this is the first-ever event for this entity.
-        None is the correct sentinel — callers must NOT impute 0.0, because
-        0.0 would imply an instantaneous gap, not the absence of history.
-
-        Parameters
-        ----------
-        src: source entity identifier
-        current_ts: UTC-aware timestamp of the current event being featurized
-        """
         last = self._entity_last_seen.get(src)
         if last is None:
             return None
@@ -164,36 +95,85 @@ class EntityProfileStore:
     # ------------------------------------------------------------------
 
     def record_event(self, event: CanonicalEvent) -> None:
-        """
-        Update all internal state to reflect that `event` has now been observed.
-
-        MUST be called AFTER all get_* reads for the current event.
-        Calling this before reading will include the current event in its own
-        feature computation — that is lookahead leakage.
-
-        Parameters
-        ----------
-        event: the CanonicalEvent that was just featurized
-        """
+        """Update all internal state to reflect that `event` has now been observed."""
         src = event.src_entity
         dst = event.dst_entity
+        ts = event.timestamp
+        ev_type = event.event_type.value
 
-        # Increment pair count
+        # Increment counts
         self._pair_counts[(src, dst)] += 1
-
-        # Increment process count (only if process_name present)
         if event.process_name is not None:
             self._process_counts[(src, event.process_name)] += 1
+            self._process_spawn_counts[event.process_name] += 1
+        self._event_type_counts[(src, ev_type)] += 1
+        self._entity_last_seen[src] = ts
 
-        # Increment event-type count
-        self._event_type_counts[(src, event.event_type.value)] += 1
-
-        # Update last-seen timestamp
-        self._entity_last_seen[src] = event.timestamp
-
-        # Update distinct destination set (only for events with a real destination)
         if dst is not None:
             self._entity_dst_seen[src].add(dst)
+
+        # Update lists and stats
+        self._entity_timestamps[src].append(ts)
+        self._user_last_seen[src] = ts
+        if dst is not None:
+            self._host_last_seen[dst] = ts
+        self._host_last_seen[src] = ts
+
+        # Logon/Authentication state
+        is_logon = (ev_type == "logon")
+        if is_logon:
+            self._entity_logon_timestamps[src].append(ts)
+            cmd = (event.command_line or "").lower()
+            # Simplistic checks for failed login indicator
+            is_failed = "fail" in cmd or "error" in cmd or event.extra.get("status") == "failed"
+            if is_failed:
+                self._entity_failed_logins[src] += 1
+            else:
+                self._entity_successful_logins[src] += 1
+
+        # Check for admin tool usage (mimikatz, psexec, wmic, powershell, cmd, vssadmin)
+        cmd_str = (event.command_line or "").lower()
+        proc_str = (event.process_name or "").lower()
+        parent_str = (event.parent_process or "").lower()
+
+        is_admin_tool = any(
+            t in proc_str or t in cmd_str
+            for t in ["mimikatz", "psexec", "wmic", "powershell.exe", "vssadmin", "nlasvc"]
+        )
+        if is_admin_tool:
+            self._admin_tool_counts[src] += 1
+
+        # Service creation indicator
+        if "sc.exe" in proc_str or "create" in cmd_str or ev_type == "service_create":
+            self._service_creation_counts[src] += 1
+
+        # Remote execution indicator
+        if any(r in cmd_str for r in ["winrm", "powershell -encodedcommand", "powershell.exe -encodedcommand", "wmi"]):
+            self._remote_execution_counts[src] += 1
+
+        # Credential access indicator
+        if "lsass" in cmd_str or "secutil" in cmd_str or "procdump" in cmd_str:
+            self._credential_access_counts[src] += 1
+
+        # Process transitions
+        if proc_str and parent_str:
+            self._parent_child_pairs[parent_str].add(proc_str)
+            self._process_lineage[proc_str] = parent_str
+            self._process_transitions[(parent_str, proc_str)] += 1
+        if event.command_line:
+            self._last_command[src] = event.command_line
+
+        # Check lateral movement type event
+        if is_logon and dst is not None:
+            self._lateral_movement_timestamps.append(ts)
+
+        # Graph Structural update (Causal network graph)
+        if dst is not None:
+            self.running_graph.add_node(src, node_type="entity")
+            self.running_graph.add_node(dst, node_type="entity")
+            self.running_graph.add_edge(src, dst, key=event.event_id)
+        else:
+            self.running_graph.add_node(src, node_type="entity")
 
     # ------------------------------------------------------------------
     # Inspection helpers (for tests and debugging)
@@ -201,17 +181,11 @@ class EntityProfileStore:
 
     @property
     def entity_count(self) -> int:
-        """Number of distinct src_entities seen so far."""
         return len(self._entity_last_seen)
 
     @property
     def total_pairs_seen(self) -> int:
-        """Total count of (src, dst) pair observations recorded."""
         return sum(self._pair_counts.values())
 
     def __repr__(self) -> str:
-        return (
-            f"EntityProfileStore("
-            f"entities={self.entity_count}, "
-            f"pairs_seen={self.total_pairs_seen})"
-        )
+        return f"EntityProfileStore(entities={self.entity_count})"

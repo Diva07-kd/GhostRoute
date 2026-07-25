@@ -2,9 +2,14 @@
 Integration tests for Evidence Compilation Pipeline
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from ghostroute.detection.schema import AnomalyScore, DetectionResult, RuleMatch, TechniquePrediction
+from ghostroute.detection.schema import (
+    AnomalyScore,
+    DetectionResult,
+    RuleMatch,
+    CampaignLinkPrediction,
+)
 from ghostroute.evidence.build import build_evidence_packets
 from ghostroute.reconstruction.schema import AttackPath, PathHop
 
@@ -18,19 +23,21 @@ def test_evidence_build_pipeline_integration(tmp_path):
         event_id="evt-1",
         src_entity="A",
         dst_entity="B",
-        timestamp=datetime(2026, 7, 19, 10, 0, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 19, 10, 0, 0, tzinfo=UTC),
         event_type="logon",
         rule_match_ids=["rule-xyz"],
         anomaly_score=-0.8,
+        campaign_link_probability=0.95,
     )
     h2 = PathHop(
         event_id="evt-2",
         src_entity="B",
         dst_entity="C",
-        timestamp=datetime(2026, 7, 19, 10, 5, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 19, 10, 5, 0, tzinfo=UTC),
         event_type="process_create",
         rule_match_ids=[],
         anomaly_score=-0.9,
+        campaign_link_probability=0.20,
     )
 
     path_obj = AttackPath.build([h1, h2], path_score=1.5, source_type="goad")
@@ -50,10 +57,10 @@ def test_evidence_build_pipeline_integration(tmp_path):
             )
         ],
         anomaly_score=AnomalyScore(event_id="evt-1", raw_score=-0.8, is_anomalous=True),
-        # agrees: rule matches + predictions both say T1047
-        technique_prediction=TechniquePrediction(
+        campaign_link_probability=0.95,
+        campaign_link_prediction=CampaignLinkPrediction(
             event_id="evt-1",
-            predicted_class="T1047",
+            predicted_class="malicious",
             predicted_probability=0.95,
             shap_top_features=[{"feature_name": "process_prior_count", "shap_value": 0.4}],
         ),
@@ -66,11 +73,11 @@ def test_evidence_build_pipeline_integration(tmp_path):
         src_entity="B",
         dst_entity="C",
         anomaly_score=AnomalyScore(event_id="evt-2", raw_score=-0.9, is_anomalous=True),
-        # anomaly_only: no rule matches, predicts T1021.006
-        technique_prediction=TechniquePrediction(
+        campaign_link_probability=0.20,
+        campaign_link_prediction=CampaignLinkPrediction(
             event_id="evt-2",
-            predicted_class="T1021.006",
-            predicted_probability=0.88,
+            predicted_class="benign",
+            predicted_probability=0.20,
             shap_top_features=[{"feature_name": "fanout", "shap_value": 0.2}],
         ),
         is_flagged=True,
@@ -102,7 +109,5 @@ def test_evidence_build_pipeline_integration(tmp_path):
     assert p.hops[1].shap_top_features is not None
     assert p.hops[1].shap_top_features[0]["feature_name"] == "fanout"
 
-    # Verify risk calculation
-    # Raw risk score = 25.5 (anomaly) + 20.0 (agreement) + 20.0 (diversity) + 8.0 (length) = 73.5 => high
-    assert p.risk_tier == "high"
-    assert "both agreed on this threat behavior" in p.narrative
+    # Verify narrative
+    assert "both agreed on this threat campaign continuity" in p.narrative

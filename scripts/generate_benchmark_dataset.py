@@ -9,7 +9,7 @@ without modifying real/lab datasets like GOAD.
 import json
 import random
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 BENCHMARK_DIR = Path("datasets/benchmark")
@@ -233,7 +233,7 @@ ATTACK_TEMPLATES = [
 
 def generate_benchmark_dataset(num_benign=750, num_malicious=250):
     random.seed(42)
-    start_time = datetime(2026, 7, 1, 8, 0, 0, tzinfo=timezone.utc)
+    start_time = datetime(2026, 7, 1, 8, 0, 0, tzinfo=UTC)
 
     events = []
 

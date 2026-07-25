@@ -14,6 +14,15 @@ from typing import Any
 from pydantic import BaseModel, Field, field_validator
 
 
+class TransitionEdge(BaseModel):
+    """
+    Represents transition metrics for an adjacent chronological edge connection.
+    """
+    next_edge_id: str = Field(..., description="Target event/edge ID")
+    campaign_link_probability: float = Field(..., description="Link probability from CCM")
+    transition_confidence: float = Field(..., description="Transition confidence metric")
+
+
 class PathHop(BaseModel):
     """
     Represents a single node-to-node hop in a reconstructed attack path.
@@ -26,7 +35,8 @@ class PathHop(BaseModel):
     event_type: str = Field(..., description="Normalised event type category")
     rule_match_ids: list[str] = Field(default_factory=list, description="Sigma rule matches")
     anomaly_score: float | None = Field(default=None, description="Continuous anomaly score intensity")
-    predicted_technique: str | None = Field(default=None, description="LightGBM technique prediction class")
+    campaign_link_probability: float | None = Field(default=None, description="Precomputed Campaign Continuity probability")
+    transition_confidence: float | None = Field(default=None, description="Precomputed Transition Confidence")
 
     @field_validator("timestamp", mode="before")
     @classmethod
@@ -48,6 +58,9 @@ class AttackPath(BaseModel):
     path_score: float = Field(..., description="Heuristic score of the attack path confidence")
     hop_count: int = Field(..., description="Total count of hops in the path")
     source_type: str = Field(..., description="Dataset provenance of the graph (e.g. lanl, goad)")
+    route_rank: int | None = Field(default=None, description="APRPE Prioritized Route Rank")
+    business_impact: str | None = Field(default=None, description="Calculated Business Impact Rating")
+    reason_for_ranking: str | None = Field(default=None, description="Explainer reason why this route was prioritized")
 
     @classmethod
     def build(

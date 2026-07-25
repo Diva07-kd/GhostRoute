@@ -39,6 +39,12 @@ from ghostroute.adapters.lanl_adapter import LanlAdapter
 from ghostroute.adapters.mordor_adapter import MordorAdapter
 from ghostroute.adapters.syslog_adapter import SyslogAdapter
 from ghostroute.adapters.universal_adapter import UniversalAdapter
+from ghostroute.adapters.windows_telemetry_adapter import WindowsTelemetryAdapter
+from ghostroute.adapters.linux_telemetry_adapter import LinuxTelemetryAdapter
+from ghostroute.adapters.network_telemetry_adapter import NetworkTelemetryAdapter
+from ghostroute.adapters.cloud_telemetry_adapter import CloudTelemetryAdapter
+from ghostroute.adapters.container_telemetry_adapter import ContainerTelemetryAdapter
+from ghostroute.adapters.dataset_adapter import DatasetAdapter
 
 log = structlog.get_logger(__name__)
 
@@ -50,11 +56,19 @@ ADAPTER_REGISTRY: dict[str, type[BaseAdapter]] = {
     "lanl": LanlAdapter,
     "mordor": MordorAdapter,
     "goad": GoadAdapter,
-    # New universal adapters
     "syslog": SyslogAdapter,
     "cef": CefAdapter,
-    "universal": UniversalAdapter,  # auto-detect fallback
+    "universal": UniversalAdapter,
+    
+    # New Telemetry Expansion
+    "windows": WindowsTelemetryAdapter,
+    "linux": LinuxTelemetryAdapter,
+    "network": NetworkTelemetryAdapter,
+    "cloud": CloudTelemetryAdapter,
+    "container": ContainerTelemetryAdapter,
+    "dataset": DatasetAdapter,
 }
+
 
 
 class IngestSummary(BaseModel):

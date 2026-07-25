@@ -54,7 +54,7 @@ class TestIsolationForestModel:
             process_count=None,
         )
         matrix = build_training_matrix([fv_none])
-        assert matrix.shape == (1, 8)
+        assert matrix.shape == (1, 60)
         assert matrix[0, 3] == SECONDS_SINCE_LAST_SENTINEL
         assert matrix[0, 5] == PROCESS_PRIOR_COUNT_SENTINEL
 

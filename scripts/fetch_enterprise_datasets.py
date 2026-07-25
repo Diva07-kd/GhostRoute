@@ -6,7 +6,6 @@ simulations, EVTX attack samples, and Mordor threat hunting logs directly
 from official GitHub repositories into `datasets/raw_enterprise/`.
 """
 
-import json
 import urllib.request
 from pathlib import Path
 

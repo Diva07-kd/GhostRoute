@@ -6,18 +6,19 @@
 window.renderIngest = function(container) {
   container.innerHTML = `
     <div class="section-title">Raw Log Ingestion</div>
-    <div class="card" style="max-width: 600px; margin: 0 auto 24px;">
+    <div class="card" style="max-width: 600px; margin: 0 auto 24px; padding: 20px;">
       <div class="card-header"><span class="card-title">Upload Raw Attack Logs</span></div>
       <div class="card-body">
-        <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 20px; line-height: 1.5;">
+        <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 20px; line-height: 1.5; font-family: var(--font-sans);">
           Upload a raw JSON/JSONL/Text log export from your EDR, SIEM, or identity provider.
           GhostRoute will dynamically execute Phase 1 Ingestion, Phase 2 Featurization, Phase 3 ML/Rule Detection,
           Phase 4 Graphing, Phase 5 Reconstruction, and Phase 6 Evidence Packaging, inserting results directly into your console.
         </p>
 
         <div style="margin-bottom: 16px;">
-          <label style="display: block; color: var(--text-primary); font-size: 12px; margin-bottom: 6px; font-weight: 600;">Log Source Type</label>
-          <select id="ingest-source-type" style="width: 100%; padding: 10px; background: rgba(8,12,24,0.6); border: 1px solid var(--border); border-radius: 4px; color: var(--text-primary); font-family: var(--font-mono); font-size: 13px;">
+          <label style="display: block; color: var(--text-primary); font-size: 12px; margin-bottom: 6px; font-weight: 600; font-family: var(--font-sans);">Log Source Type</label>
+          <select id="ingest-source-type" style="width: 100%; padding: 10px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-md); color: var(--text-primary); font-family: var(--font-mono); font-size: 13px; outline: none;">
+            <option value="universal">Deep Universal Auto-Parser (Cloud, Net, Proxy, K8s, CSV)</option>
             <option value="goad">GOAD (Winlogbeat ECS JSON)</option>
             <option value="mordor">Mordor (Winlogbeat JSON)</option>
             <option value="evtx">Windows EVTX (XML/JSON Export)</option>
@@ -25,24 +26,24 @@ window.renderIngest = function(container) {
           </select>
         </div>
 
-        <div id="drop-zone" style="border: 2px dashed var(--border); border-radius: 6px; padding: 32px 16px; text-align: center; background: rgba(255,255,255,0.01); cursor: pointer; transition: all 0.2s;">
-          <div style="color: var(--neon-mint); font-size: 28px; margin-bottom: 8px;">⭱</div>
-          <div style="color: var(--text-primary); font-size: 14px; font-weight: 600; margin-bottom: 4px;" id="drop-zone-text">Drag & drop raw log file or click to browse</div>
-          <div style="color: var(--text-muted); font-size: 11px;">Supports .json, .jsonl, .txt, .log</div>
+        <div id="drop-zone" style="border: 2px dashed var(--border); border-radius: var(--radius-lg); padding: 32px 16px; text-align: center; background: var(--bg-secondary); cursor: pointer; transition: all var(--transition);">
+          <div style="color: var(--accent-green); font-size: 28px; margin-bottom: 8px;">⭱</div>
+          <div style="color: var(--text-primary); font-size: 14px; font-weight: 600; margin-bottom: 4px; font-family: var(--font-sans);" id="drop-zone-text">Drag & drop raw log file or click to browse</div>
+          <div style="color: var(--text-muted); font-size: 11px; font-family: var(--font-sans);">Supports .json, .jsonl, .txt, .log</div>
           <input type="file" id="file-input" style="display: none;" />
         </div>
 
-        <div id="file-details" style="display: none; margin-top: 16px; padding: 10px; background: rgba(0,255,136,0.04); border: 1px dashed var(--neon-mint); border-radius: 4px; font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary);">
+        <div id="file-details" style="display: none; margin-top: 16px; padding: 10px; background: var(--accent-green-dim); border: 1px dashed var(--border-accent); border-radius: var(--radius-md); font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary);">
           File: <span id="file-name" style="color: var(--text-primary); font-weight: 600;"></span> (<span id="file-size"></span>)
         </div>
 
-        <button id="btn-run-pipeline" class="btn" style="width: 100%; margin-top: 20px; font-weight: 700; background: var(--gradient-primary); border: none; color: var(--background); opacity: 0.6; pointer-events: none;">
+        <button id="btn-run-pipeline" class="btn-primary" style="width: 100%; margin-top: 20px; font-weight: 700; opacity: 0.6; pointer-events: none;">
           ANALYZE LOG STREAM
         </button>
       </div>
     </div>
 
-    <div class="card" id="pipeline-status-card" style="max-width: 600px; margin: 0 auto; display: none;">
+    <div class="card" id="pipeline-status-card" style="max-width: 600px; margin: 0 auto; display: none; padding: 20px;">
       <div class="card-header"><span class="card-title">E2E Pipeline Status</span></div>
       <div class="card-body" id="pipeline-status-body">
         <div style="display: flex; flex-direction: column; gap: 12px;" id="pipeline-steps-container">
@@ -68,19 +69,19 @@ window.renderIngest = function(container) {
 
   dropZone.addEventListener('dragover', (e) => {
     e.preventDefault();
-    dropZone.style.borderColor = 'var(--neon-mint)';
-    dropZone.style.background = 'rgba(0,255,136,0.03)';
+    dropZone.style.borderColor = 'var(--accent-green)';
+    dropZone.style.background = 'rgba(255,90,54,0.04)';
   });
 
   dropZone.addEventListener('dragleave', () => {
     dropZone.style.borderColor = 'var(--border)';
-    dropZone.style.background = 'rgba(255,255,255,0.01)';
+    dropZone.style.background = 'var(--bg-secondary)';
   });
 
   dropZone.addEventListener('drop', (e) => {
     e.preventDefault();
     dropZone.style.borderColor = 'var(--border)';
-    dropZone.style.background = 'rgba(255,255,255,0.01)';
+    dropZone.style.background = 'var(--bg-secondary)';
     if (e.dataTransfer.files.length) {
       handleFileSelect(e.dataTransfer.files[0]);
     }
@@ -131,7 +132,7 @@ window.renderIngest = function(container) {
     ];
 
     stepsContainer.innerHTML = steps.map(s => `
-      <div id="step-${s.id}" style="display: flex; align-items: center; justify-content: space-between; padding: 10px; background: rgba(255,255,255,0.02); border-left: 3px solid rgba(255,255,255,0.1); border-radius: 3px; font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary);">
+      <div id="step-${s.id}" style="display: flex; align-items: center; justify-content: space-between; padding: 10px; background: rgba(255,255,255,0.02); border-left: 3px solid rgba(255,255,255,0.1); border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary);">
         <span>${s.name}</span>
         <span class="step-status" style="color: var(--text-muted);">Waiting…</span>
       </div>
@@ -165,12 +166,12 @@ window.renderIngest = function(container) {
       }
 
       stepsContainer.innerHTML += `
-        <div style="margin-top: 16px; padding: 12px; background: rgba(0,255,136,0.06); border: 1px solid var(--neon-mint); border-radius: 4px; text-align: center;">
-          <div style="color: var(--neon-mint); font-weight: 700; margin-bottom: 4px; font-size: 14px;">Pipeline Completed Successfully!</div>
-          <div style="color: var(--text-secondary); font-size: 12px; margin-bottom: 12px;">
-            Reconstructed <span style="color: var(--text-primary); font-weight: 600;">${result.packets_count}</span> attack paths / evidence packets.
+        <div style="margin-top: 16px; padding: 12px; background: var(--accent-green-dim); border: 1px solid var(--border-accent); border-radius: var(--radius-md); text-align: center;">
+          <div style="color: var(--accent-green); font-weight: 700; margin-bottom: 4px; font-size: 14px; font-family: var(--font-sans);">Pipeline Completed Successfully!</div>
+          <div style="color: var(--text-secondary); font-size: 12px; margin-bottom: 12px; font-family: var(--font-sans);">
+            Reconstructed <span style="color: var(--text-primary); font-weight: 600; font-family: var(--font-mono);">${result.packets_count}</span> attack paths / evidence packets.
           </div>
-          <button class="btn" onclick="navigate('paths')" style="font-size: 12px; padding: 8px 16px; font-weight: 700;">VIEW ATTACK PATHS</button>
+          <button class="btn-primary" onclick="navigate('paths')" style="font-size: 12px; padding: 8px 16px; font-weight: 700;">VIEW ATTACK PATHS</button>
         </div>
       `;
 
@@ -186,8 +187,8 @@ window.renderIngest = function(container) {
       });
 
       stepsContainer.innerHTML += `
-        <div style="margin-top: 16px; padding: 12px; background: rgba(255,71,87,0.06); border: 1px solid var(--neon-red); border-radius: 4px; color: var(--neon-red); font-size: 12px; font-family: var(--font-mono); text-align: left; line-height: 1.4;">
-          <div style="font-weight: 700; margin-bottom: 4px; font-size: 13px;">Error Executing Pipeline</div>
+        <div style="margin-top: 16px; padding: 12px; background: var(--accent-red-dim); border: 1px solid rgba(255,56,56,0.2); border-radius: var(--radius-md); color: var(--accent-red); font-size: 12px; font-family: var(--font-mono); text-align: left; line-height: 1.4;">
+          <div style="font-weight: 700; margin-bottom: 4px; font-size: 13px; font-family: var(--font-sans);">Error Executing Pipeline</div>
           ${e.message}
         </div>
       `;
@@ -207,17 +208,17 @@ window.renderIngest = function(container) {
     statusEl.textContent = text;
 
     if (status === 'running') {
-      el.style.borderLeftColor = 'var(--neon-amber)';
-      statusEl.style.color = 'var(--neon-amber)';
-      el.style.background = 'rgba(255,165,2,0.03)';
+      el.style.borderLeftColor = 'var(--accent-amber)';
+      statusEl.style.color = 'var(--accent-amber)';
+      el.style.background = 'rgba(255,159,67,0.03)';
     } else if (status === 'success') {
-      el.style.borderLeftColor = 'var(--neon-mint)';
-      statusEl.style.color = 'var(--neon-mint)';
-      el.style.background = 'rgba(0,255,136,0.02)';
+      el.style.borderLeftColor = 'var(--accent-green)';
+      statusEl.style.color = 'var(--accent-green)';
+      el.style.background = 'rgba(255,90,54,0.02)';
     } else if (status === 'error') {
-      el.style.borderLeftColor = 'var(--neon-red)';
-      statusEl.style.color = 'var(--neon-red)';
-      el.style.background = 'rgba(255,71,87,0.02)';
+      el.style.borderLeftColor = 'var(--accent-red)';
+      statusEl.style.color = 'var(--accent-red)';
+      el.style.background = 'rgba(255,56,56,0.02)';
     }
   }
 };

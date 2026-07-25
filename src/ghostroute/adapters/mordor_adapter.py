@@ -153,14 +153,16 @@ class MordorAdapter(BaseAdapter):
             or record.get("event_id")
         )
         try:
-            event_id_int = int(str(event_id_raw).strip())
-        except (ValueError, TypeError) as exc:
-            raise ValueError(f"Cannot parse event_id: {event_id_raw!r}") from exc
+            event_id_int = int(str(event_id_raw).strip()) if event_id_raw else 0
+        except (ValueError, TypeError):
+            event_id_int = 0
 
-        if event_id_int not in _EVENT_ID_MAP:
+        if event_id_int in _EVENT_ID_MAP:
+            event_type = _EVENT_ID_MAP[event_id_int]
+        elif 1 <= event_id_int <= 9999:
+            event_type = EventType.other
+        else:
             return None
-
-        event_type = _EVENT_ID_MAP[event_id_int]
 
         # --------------- Timestamp ---------------
         ts_raw = (
@@ -231,7 +233,7 @@ class MordorAdapter(BaseAdapter):
         cmd_str = str(command_line).lower() if command_line else ""
         proc_str = str(process_name).lower() if process_name else ""
         svc_str = str(event_data.get("ServiceName")).lower() if event_data.get("ServiceName") else ""
-        
+
         if not technique_label:
             if "psexec" in cmd_str or "psexec" in proc_str or "psexesvc" in svc_str:
                 technique_label = "T1021.002"  # SMB / Windows Admin Shares

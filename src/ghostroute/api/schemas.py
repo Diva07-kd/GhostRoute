@@ -10,7 +10,6 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-
 # ---------------------------------------------------------------------------
 # Health
 # ---------------------------------------------------------------------------
@@ -28,6 +27,8 @@ class HealthResponse(BaseModel):
     version: str
     artifacts: dict[str, ArtifactStatus]
     cache_hit: bool = False
+    uptime_seconds: float | None = None
+    ready: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -99,6 +100,25 @@ class ShapFeature(BaseModel):
     shap_value: float
 
 
+class ObservedEventSummary(BaseModel):
+    event_id: str
+    src_entity: str
+    dst_entity: str | None
+    timestamp: str
+    event_type: str | None = None
+
+
+class DetectionEvidenceSummary(BaseModel):
+    rule_match_ids: list[str]
+    rule_derived_technique: str | None
+    campaign_link_probability: float | None
+    transition_confidence: float | None
+    anomaly_score: float | None
+    confidence_score: float | None = None
+    ml_agreement: str
+    shap_top_features: list[ShapFeature] | None
+
+
 class HopSummary(BaseModel):
     event_id: str
     src_entity: str
@@ -106,10 +126,16 @@ class HopSummary(BaseModel):
     timestamp: str
     rule_match_ids: list[str]
     rule_derived_technique: str | None
-    ml_predicted_technique: str | None
+    ml_predicted_technique: str | None = None
+    campaign_link_probability: float | None = None
+    transition_confidence: float | None = None
     anomaly_score: float | None
     ml_agreement: str
     shap_top_features: list[ShapFeature] | None
+
+    # New separated evidence summaries
+    observed_event: ObservedEventSummary | None = None
+    detection_evidence: DetectionEvidenceSummary | None = None
 
 
 class AttackTechniqueInfo(BaseModel):

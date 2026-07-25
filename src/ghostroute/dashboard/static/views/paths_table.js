@@ -73,13 +73,23 @@ function renderPathsTable(data) {
 
   const tbody = document.getElementById('paths-tbody');
   if (!data.items.length) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-muted);padding:32px">No attack paths found.</td></tr>`;
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="7" style="text-align:center;padding:48px;">
+          <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--text-muted);">
+            <div style="font-size:32px; margin-bottom:12px;">🛡️</div>
+            <div style="font-weight:600; color:var(--text-secondary); font-size:13px; font-family:var(--font-sans)">No attack paths detected — system nominal.</div>
+            <div style="font-size:11px; margin-top:4px; font-family:var(--font-sans)">Ingested activities show no active lateral movement vectors.</div>
+          </div>
+        </td>
+      </tr>
+    `;
     return;
   }
 
   tbody.innerHTML = data.items.map(p => {
     const dur = formatDuration(p.time_span_seconds);
-    const scoreColor = p.path_score > 1.0 ? '#ff4757' : p.path_score > 0.8 ? '#ffa502' : '#00ff88';
+    const scoreColor = p.path_score > 1.0 ? 'var(--accent-red)' : p.path_score > 0.8 ? 'var(--accent-amber)' : 'var(--accent-blue)';
     return `
     <tr onclick="openPathDetail('${p.path_id}')">
       <td>
@@ -87,11 +97,11 @@ function renderPathsTable(data) {
           <div class="score-bar" style="width:80px">
             <div class="score-bar-fill" style="width:${Math.min(p.path_score*60,100).toFixed(0)}%;background:${scoreColor}"></div>
           </div>
-          <span class="score-val" style="color:${scoreColor}">${p.path_score.toFixed(3)}</span>
+          <span class="score-val" style="color:${scoreColor}; font-weight:700;">${p.path_score.toFixed(3)}</span>
         </div>
       </td>
       <td><span class="risk-badge ${p.risk_tier}">${p.risk_tier}</span></td>
-      <td class="mono" style="text-align:center">${p.hop_count}</td>
+      <td class="mono" style="text-align:center; font-weight:700;">${p.hop_count}</td>
       <td class="mono" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${p.entry_point}">${p.entry_point}</td>
       <td class="mono" style="max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${p.terminal_point}">${p.terminal_point}</td>
       <td style="color:var(--text-secondary);font-size:12px">${dur}</td>

@@ -270,7 +270,7 @@ class AutoEncoderAnomalyModel:
     # Fit
     # ------------------------------------------------------------------
 
-    def fit(self, feature_vectors: list[FeatureVector]) -> "AutoEncoderAnomalyModel":
+    def fit(self, feature_vectors: list[FeatureVector]) -> AutoEncoderAnomalyModel:
         """
         Train the AutoEncoder on normal (or mixed) training data.
 
@@ -343,7 +343,7 @@ class AutoEncoderAnomalyModel:
         assert effective_threshold is not None
 
         results = []
-        for fv, err in zip(feature_vectors, errors):
+        for fv, err in zip(feature_vectors, errors, strict=False):
             results.append(
                 AnomalyScore(
                     event_id=fv.event_id,
@@ -371,7 +371,7 @@ class AutoEncoderAnomalyModel:
         log.info("autoencoder_saved", path=str(path))
 
     @classmethod
-    def load(cls, path: Path) -> "AutoEncoderAnomalyModel":
+    def load(cls, path: Path) -> AutoEncoderAnomalyModel:
         """Load a previously saved AutoEncoderAnomalyModel from disk."""
         with open(path, "rb") as fh:
             model: AutoEncoderAnomalyModel = pickle.load(fh)

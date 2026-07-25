@@ -2,10 +2,10 @@
 Tests for Risk Scoring metrics and boundaries
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from ghostroute.evidence.schema import HopEvidence
 from ghostroute.evidence.risk_scoring import calculate_risk_score
+from ghostroute.evidence.schema import HopEvidence
 
 
 def test_risk_scoring_directional_and_tiers():
@@ -13,7 +13,7 @@ def test_risk_scoring_directional_and_tiers():
         event_id="evt-1",
         src_entity="A",
         dst_entity="B",
-        timestamp=datetime(2026, 7, 19, 10, 0, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 19, 10, 0, 0, tzinfo=UTC),
         ml_agreement="rule_only",
         anomaly_score=-0.2,
     )
@@ -21,7 +21,7 @@ def test_risk_scoring_directional_and_tiers():
         event_id="evt-2",
         src_entity="B",
         dst_entity="C",
-        timestamp=datetime(2026, 7, 19, 10, 5, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 19, 10, 5, 0, tzinfo=UTC),
         ml_agreement="disagrees",
         anomaly_score=-0.3,
     )
@@ -41,18 +41,18 @@ def test_risk_scoring_directional_and_tiers():
         event_id="evt-1",
         src_entity="A",
         dst_entity="B",
-        timestamp=datetime(2026, 7, 19, 10, 0, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 19, 10, 0, 0, tzinfo=UTC),
         ml_agreement="agrees",
-        ml_predicted_technique="T1047",
+        rule_derived_technique="T1047",
         anomaly_score=-0.8,  # highly anomalous
     )
     h2_agreed = HopEvidence(
         event_id="evt-2",
         src_entity="B",
         dst_entity="C",
-        timestamp=datetime(2026, 7, 19, 10, 5, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 19, 10, 5, 0, tzinfo=UTC),
         ml_agreement="agrees",
-        ml_predicted_technique="T1021.006",  # diverse technique
+        rule_derived_technique="T1021.006",  # diverse technique
         anomaly_score=-0.9,  # highly anomalous
     )
 

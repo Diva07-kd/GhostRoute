@@ -2,9 +2,14 @@
 Tests for Graph Persistence Round-Trip (Attribute Equality)
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from ghostroute.detection.schema import AnomalyScore, DetectionResult, RuleMatch, TechniquePrediction
+from ghostroute.detection.schema import (
+    AnomalyScore,
+    DetectionResult,
+    RuleMatch,
+    CampaignLinkPrediction,
+)
 from ghostroute.graph.build import build_graph
 from ghostroute.graph.persistence import load_graph, save_graph
 from ghostroute.schema.canonical_event import CanonicalEvent, EventType
@@ -18,7 +23,7 @@ def test_persistence_round_trip_preserves_all_attributes(tmp_path):
     """
     e1 = CanonicalEvent(
         event_id="evt-001",
-        timestamp=datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 1, 10, 0, 0, tzinfo=UTC),
         source_type="goad",
         src_entity="attacker",
         dst_entity="WORKSTATION01",
@@ -27,7 +32,7 @@ def test_persistence_round_trip_preserves_all_attributes(tmp_path):
     )
     e2 = CanonicalEvent(
         event_id="evt-002",
-        timestamp=datetime(2026, 7, 1, 11, 0, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 1, 11, 0, 0, tzinfo=UTC),
         source_type="goad",
         src_entity="attacker",
         dst_entity="WORKSTATION01",
@@ -42,9 +47,10 @@ def test_persistence_round_trip_preserves_all_attributes(tmp_path):
         dst_entity="WORKSTATION01",
         rule_matches=[RuleMatch(rule_id="rule-psexec", rule_title="PsExec", event_id="evt-002")],
         anomaly_score=AnomalyScore(event_id="evt-002", raw_score=-0.75, is_anomalous=True),
-        technique_prediction=TechniquePrediction(
-            event_id="evt-002", predicted_class="T1021.002", predicted_probability=0.92, shap_top_features=[]
+        campaign_link_prediction=CampaignLinkPrediction(
+            event_id="evt-002", predicted_class="malicious", predicted_probability=0.92, shap_top_features=[]
         ),
+        campaign_link_probability=0.92,
         is_flagged=True,
     )
 
@@ -73,4 +79,4 @@ def test_persistence_round_trip_preserves_all_attributes(tmp_path):
     assert edge2_load == edge2_orig
     assert edge2_load["is_flagged"] is True
     assert edge2_load["rule_match_ids"] == ["rule-psexec"]
-    assert edge2_load["predicted_technique"] == "T1021.002"
+    assert edge2_load["campaign_link_probability"] == 0.92

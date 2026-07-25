@@ -7,7 +7,6 @@ Results are cached by the DataCache to avoid repeated computation.
 
 from __future__ import annotations
 
-import math
 from collections import Counter, defaultdict
 from typing import Any
 
@@ -72,7 +71,7 @@ def compute_dashboard_stats(loader: DataLoader) -> dict[str, Any]:
         if tgt:
             in_degree[tgt] += 1
 
-    node_meta: dict[str, dict[str, Any]] = {n["id"]: n for n in nodes}
+    {n["id"]: n for n in nodes}
     top_entities = sorted(
         [
             {
@@ -115,7 +114,7 @@ def compute_dashboard_stats(loader: DataLoader) -> dict[str, Any]:
     ]
 
     # --- Flagged edges ---
-    flagged_edges = sum(1 for e in edges if e.get("is_flagged", False))
+    sum(1 for e in edges if e.get("is_flagged", False))
 
     return {
         "total_evidence_packets": len(evidence),

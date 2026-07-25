@@ -1,30 +1,14 @@
-# Phase 7 Tasks
+# Phase 25 Tasks
 
-- [x] Plan approved
-- [x] Add fastapi/uvicorn to pyproject.toml
-- [x] src/ghostroute/api/__init__.py
-- [x] src/ghostroute/api/config.py
-- [x] src/ghostroute/api/schemas.py
-- [x] src/ghostroute/api/services/loader.py
-- [x] src/ghostroute/api/services/cache.py
-- [x] src/ghostroute/api/services/statistics.py
-- [x] src/ghostroute/api/dependencies.py
-- [x] src/ghostroute/api/routes/health.py
-- [x] src/ghostroute/api/routes/dashboard.py
-- [x] src/ghostroute/api/routes/metrics.py
-- [x] src/ghostroute/api/server.py
-- [x] Frontend: index.html
-- [x] Frontend: styles.css
-- [x] Frontend: app.js
-- [x] Frontend: views/overview.js
-- [x] Frontend: views/paths_table.js
-- [x] Frontend: views/evidence_panel.js
-- [x] Frontend: views/graph_view.js
-- [x] Frontend: views/metrics_view.js
-- [x] CLI: add `serve` command
-- [x] tests/test_api_health.py
-- [x] tests/test_loader.py
-- [x] tests/test_cache.py
-- [x] tests/test_dashboard_api.py
-- [x] tests/test_metrics_api.py
-- [x] Install deps + run server + run tests
+- [ ] Create `evaluation/` directory
+- [ ] Implement `pack.json`
+- [ ] Implement `models.py` (Core Immutable Pydantic Models)
+- [ ] Implement benchmark runner (`benchmark_runner.py`, `dataset_runner.py`)
+- [ ] Implement profilers (`performance_profiler.py`, `memory_profiler.py`, `latency_profiler.py`, `scalability_profiler.py`)
+- [ ] Implement metrics calculators (`graph_metrics.py`, `detection_metrics.py`, `incident_metrics.py`, `soar_metrics.py`)
+- [ ] Implement comparison engine (`comparison_engine.py`)
+- [ ] Implement reporting & query layers (`report_generator.py`, `query.py`, `export.py`, `statistics.py`, `validators.py`)
+- [ ] Implement Knowledge Pack adapter (`pack.py`)
+- [ ] Write unit tests (`tests/test_evaluation.py`)
+- [ ] Run test suite and verify zero regression
+- [ ] Generate Phase 25 Completion Report

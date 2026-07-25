@@ -2,7 +2,7 @@
 Integration tests for Reconstruction Engine Pipeline
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from ghostroute.detection.schema import AnomalyScore, DetectionResult
 from ghostroute.graph.build import build_graph
@@ -19,7 +19,7 @@ def test_reconstruct_pipeline_integration():
     """
     e1 = CanonicalEvent(
         event_id="evt-ab",
-        timestamp=datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 1, 10, 0, 0, tzinfo=UTC),
         source_type="goad",
         src_entity="A",
         dst_entity="B",
@@ -27,7 +27,7 @@ def test_reconstruct_pipeline_integration():
     )
     e2 = CanonicalEvent(
         event_id="evt-bc",
-        timestamp=datetime(2026, 7, 1, 10, 15, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 1, 10, 15, 0, tzinfo=UTC),
         source_type="goad",
         src_entity="B",
         dst_entity="C",
@@ -35,7 +35,7 @@ def test_reconstruct_pipeline_integration():
     )
     e3 = CanonicalEvent(
         event_id="evt-cd",
-        timestamp=datetime(2026, 7, 1, 10, 30, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 1, 10, 30, 0, tzinfo=UTC),
         source_type="goad",
         src_entity="C",
         dst_entity="D",
@@ -45,7 +45,7 @@ def test_reconstruct_pipeline_integration():
     # Noise edge
     e_noise = CanonicalEvent(
         event_id="evt-noise",
-        timestamp=datetime(2026, 7, 1, 10, 10, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 1, 10, 10, 0, tzinfo=UTC),
         source_type="goad",
         src_entity="X",
         dst_entity="Y",

@@ -19,8 +19,6 @@ Usage:
 from __future__ import annotations
 
 import csv
-import io
-import json
 import re
 from collections.abc import Iterator
 from pathlib import Path
@@ -29,11 +27,18 @@ import structlog
 
 from ghostroute.adapters.base import BaseAdapter
 from ghostroute.adapters.cef_adapter import CefAdapter
+from ghostroute.adapters.deep_parser import DeepUniversalAdapter
 from ghostroute.adapters.evtx_adapter import EvtxAdapter
 from ghostroute.adapters.goad_adapter import GoadAdapter
 from ghostroute.adapters.lanl_adapter import LanlAdapter
 from ghostroute.adapters.mordor_adapter import MordorAdapter
 from ghostroute.adapters.syslog_adapter import SyslogAdapter
+from ghostroute.adapters.windows_telemetry_adapter import WindowsTelemetryAdapter
+from ghostroute.adapters.linux_telemetry_adapter import LinuxTelemetryAdapter
+from ghostroute.adapters.network_telemetry_adapter import NetworkTelemetryAdapter
+from ghostroute.adapters.cloud_telemetry_adapter import CloudTelemetryAdapter
+from ghostroute.adapters.container_telemetry_adapter import ContainerTelemetryAdapter
+from ghostroute.adapters.dataset_adapter import DatasetAdapter
 from ghostroute.schema.canonical_event import CanonicalEvent
 
 log = structlog.get_logger(__name__)
@@ -48,6 +53,15 @@ ADAPTER_REGISTRY: dict[str, type[BaseAdapter]] = {
     "mordor": MordorAdapter,
     "syslog": SyslogAdapter,
     "cef": CefAdapter,
+    "universal": DeepUniversalAdapter,
+    
+    # New Telemetry Expansion
+    "windows": WindowsTelemetryAdapter,
+    "linux": LinuxTelemetryAdapter,
+    "network": NetworkTelemetryAdapter,
+    "cloud": CloudTelemetryAdapter,
+    "container": ContainerTelemetryAdapter,
+    "dataset": DatasetAdapter,
 }
 
 # Source types where we try both (JSON ambiguity)
@@ -75,20 +89,37 @@ def _read_head(filepath: Path, n_bytes: int = 4096) -> str:
 
 def _sniff_json_source(head: str) -> str | None:
     """
-    Determine whether JSON/JSONL is GOAD (Winlogbeat ECS) or Mordor format.
-    Returns 'goad', 'mordor', or None if undecidable.
+    Determine whether JSON/JSONL is GOAD, Mordor, CloudTrail, K8s, Zeek, Suricata, Docker, or OSQuery.
     """
-    # Look for ECS indicators → GOAD
+    # CloudTrail
+    if '"eventSource"' in head or '"userIdentity"' in head or '"Records"' in head:
+        return "cloud"
+    # Kubernetes Audit
+    if '"stageTimestamp"' in head or '"requestURI"' in head or '"objectRef"' in head:
+        return "container"
+    # Zeek
+    if '"id.orig_h"' in head or '"id.resp_h"' in head or '"uid"' in head:
+        return "network"
+    # Suricata
+    if '"event_type"' in head or '"flow_id"' in head:
+        return "network"
+    # OSQuery
+    if '"hostIdentifier"' in head or '"calendarTime"' in head:
+        return "linux"
+    # Docker
+    if '"timeNano"' in head or '"actor"' in head:
+        return "container"
+    # ECS / GOAD / Winlogbeat
     if '"@metadata"' in head or '"winlog"' in head or '"agent"' in head:
         return "goad"
-    # Look for Mordor indicators
+    # Mordor
     if '"InitiatingProcessCommandLine"' in head or '"ChildProcessName"' in head:
         return "mordor"
     # Generic Winlogbeat
     if '"EventID"' in head and '"Computer"' in head:
         return "goad"
-    # Fallback: try GOAD first
-    return "goad"
+    return None
+
 
 
 def _is_csv(head: str) -> bool:
@@ -141,8 +172,10 @@ def detect_adapter(filepath: Path) -> tuple[str, type[BaseAdapter]]:
 
     # 5. JSON / JSONL
     if first_line.startswith("{") or first_line.startswith("["):
-        source_type = _sniff_json_source(head) or "goad"
-        return source_type, ADAPTER_REGISTRY[source_type]
+        source_type = _sniff_json_source(head)
+        if source_type in ADAPTER_REGISTRY:
+            return source_type, ADAPTER_REGISTRY[source_type]
+        return "universal", DeepUniversalAdapter
 
     # 6. Syslog patterns
     if _SYSLOG_5424_RE.match(first_line):
@@ -155,21 +188,19 @@ def detect_adapter(filepath: Path) -> tuple[str, type[BaseAdapter]]:
         # Check for LANL auth.txt pattern: time,user@domain,pc,pc,auth_type,logon_type,success
         if re.search(r"^\d+,\w+@[\w.]+,", first_line):
             return "lanl", LanlAdapter
-        if _is_csv(head):
-            return "lanl", LanlAdapter
+        return "universal", DeepUniversalAdapter
 
     # 8. Syslog-like plain text fallback
     if re.match(r"^\w{3}\s+\d", first_line):
         return "syslog", SyslogAdapter
 
-    # 9. Last resort: syslog (it handles generic text)
-    log.warning(
-        "universal_adapter_format_unknown",
+    # 9. Last resort: DeepUniversalAdapter
+    log.info(
+        "universal_adapter_using_deep_fallback",
         filepath=str(filepath),
         first_chars=first_line[:80],
-        fallback="syslog",
     )
-    return "syslog", SyslogAdapter
+    return "universal", DeepUniversalAdapter
 
 
 class UniversalAdapter(BaseAdapter):

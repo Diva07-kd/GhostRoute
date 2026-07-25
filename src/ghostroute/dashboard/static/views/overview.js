@@ -78,19 +78,19 @@ window.renderOverview = async function(container) {
 
 function renderKPIs(stats) {
   const kpis = [
-    { label: 'Evidence Packets', value: stats.total_evidence_packets.toLocaleString(), sub: 'Phase 6 output', color: '#00ff88', icon: '📋' },
-    { label: 'Attack Paths', value: stats.total_attack_paths.toLocaleString(), sub: `Mean ${stats.mean_hops} hops`, color: '#1e90ff', icon: '🔀' },
-    { label: 'Events Processed', value: stats.total_events.toLocaleString(), sub: 'Phase 3 detections', color: '#a55eea', icon: '⚡' },
-    { label: 'Mean Risk Score', value: stats.mean_risk_score.toFixed(1), sub: 'Scale 0–100', color: '#ffa502', icon: '⚠️' },
-    { label: 'Entity Nodes', value: stats.total_entities.toLocaleString(), sub: `${stats.total_graph_edges.toLocaleString()} graph edges`, color: '#00ccff', icon: '🌐' },
-    { label: 'ATT&CK Techniques', value: stats.distinct_techniques.toLocaleString(), sub: 'Distinct observed', color: '#ff6b7a', icon: '🎯' },
+    { label: 'Evidence Packets', value: stats.total_evidence_packets.toLocaleString(), sub: 'Phase 6 output', color: 'var(--accent-green)', icon: '📋' },
+    { label: 'Attack Paths', value: stats.total_attack_paths.toLocaleString(), sub: `Mean ${stats.mean_hops} hops`, color: 'var(--accent-amber)', icon: '🔀' },
+    { label: 'Events Processed', value: stats.total_events.toLocaleString(), sub: 'Phase 3 detections', color: 'var(--accent-blue)', icon: '⚡' },
+    { label: 'Mean Risk Score', value: stats.mean_risk_score.toFixed(1), sub: 'Scale 0–100', color: 'var(--accent-red)', icon: '⚠️' },
+    { label: 'Entity Nodes', value: stats.total_entities.toLocaleString(), sub: `${stats.total_graph_edges.toLocaleString()} graph edges`, color: 'var(--text-accent)', icon: '🌐' },
+    { label: 'ATT&CK Techniques', value: stats.distinct_techniques.toLocaleString(), sub: 'Distinct observed', color: 'var(--accent-purple)', icon: '🎯' },
   ];
 
   document.getElementById('kpi-grid').innerHTML = kpis.map(k => `
     <div class="kpi-card" style="--kpi-color:${k.color}">
-      <div class="kpi-icon" style="font-size:28px">${k.icon}</div>
+      <div class="kpi-icon-badge" style="background:linear-gradient(135deg, ${k.color} 0%, rgba(255,255,255,0.05) 100%); box-shadow: 0 4px 10px rgba(0,0,0,0.3);">${k.icon}</div>
       <div class="kpi-label">${k.label}</div>
-      <div class="kpi-value" style="color:${k.color}">${k.value}</div>
+      <div class="kpi-value">${k.value}</div>
       <div class="kpi-sub">${k.sub}</div>
     </div>
   `).join('');
@@ -98,7 +98,17 @@ function renderKPIs(stats) {
 
 function renderTimeline(bins) {
   const ctx = document.getElementById('chart-timeline');
-  if (!ctx || !bins.length) return;
+  if (!ctx) return;
+  if (!bins || !bins.length) {
+    ctx.parentElement.innerHTML = `
+      <div class="empty-state" style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:220px; color:var(--text-muted);">
+        <div style="font-size:32px; margin-bottom:12px;">🛡️</div>
+        <div style="font-weight:600; color:var(--text-secondary); font-size:13px; font-family:var(--font-sans)">No events recorded</div>
+        <div style="font-size:11px; margin-top:4px; font-family:var(--font-sans)">Ingest some logs to start lateral movement analysis</div>
+      </div>
+    `;
+    return;
+  }
   const labels = bins.map(b => b.hour.split('T')[1] || b.hour);
   new Chart(ctx, {
     type: 'line',
@@ -108,13 +118,13 @@ function renderTimeline(bins) {
         {
           label: 'Total Events',
           data: bins.map(b => b.event_count),
-          borderColor: '#1e90ff', backgroundColor: 'rgba(30,144,255,0.1)',
+          borderColor: '#ff7f50', backgroundColor: 'rgba(255,127,80,0.05)',
           fill: true, tension: 0.4, pointRadius: 3, pointHoverRadius: 5,
         },
         {
           label: 'Flagged Events',
           data: bins.map(b => b.flagged_count),
-          borderColor: '#ff4757', backgroundColor: 'rgba(255,71,87,0.08)',
+          borderColor: '#ff5533', backgroundColor: 'rgba(255,85,51,0.02)',
           fill: true, tension: 0.4, pointRadius: 3, pointHoverRadius: 5,
         },
       ],
@@ -128,17 +138,17 @@ function renderRiskDonut(dist) {
   if (!ctx) return;
   const labels = ['Low', 'Medium', 'High', 'Critical'];
   const data = [dist.low, dist.medium, dist.high, dist.critical];
-  const colors = ['#1e90ff', '#ffa502', '#ff4757', '#ff2233'];
+  const colors = ['#2e86de', '#ff9f43', '#ff7f50', '#ff3838'];
   new Chart(ctx, {
     type: 'doughnut',
     data: {
       labels,
-      datasets: [{ data, backgroundColor: colors, borderColor: '#0d1226', borderWidth: 2, hoverOffset: 6 }],
+      datasets: [{ data, backgroundColor: colors, borderColor: '#161920', borderWidth: 2, hoverOffset: 6 }],
     },
     options: {
       responsive: true, maintainAspectRatio: false,
       plugins: {
-        legend: { position: 'bottom', labels: { color: '#8892a4', font: { size: 11 }, padding: 12 } },
+        legend: { position: 'bottom', labels: { color: '#a0a8b5', font: { size: 11 }, padding: 12 } },
         tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed.toLocaleString()}` } }
       },
       cutout: '68%',
@@ -156,7 +166,7 @@ function renderTechniques(techniques) {
       datasets: [{
         label: 'Occurrences',
         data: techniques.map(t => t.count),
-        backgroundColor: techniques.map((_, i) => `hsla(${140 + i * 25},100%,55%,0.7)`),
+        backgroundColor: 'rgba(255, 90, 54, 0.7)',
         borderRadius: 4,
       }],
     },
@@ -181,7 +191,7 @@ function renderAgreement(ag) {
   if (!ctx) return;
   const labels = ['Agrees', 'Disagrees', 'Rule Only', 'Anomaly Only'];
   const data = [ag.agrees, ag.disagrees, ag.rule_only, ag.anomaly_only];
-  const colors = ['#00ff88', '#ffa502', '#1e90ff', '#a55eea'];
+  const colors = ['#ff5a36', '#ff9f43', '#2e86de', '#8395a7'];
   new Chart(ctx, {
     type: 'polarArea',
     data: {
@@ -190,8 +200,8 @@ function renderAgreement(ag) {
     },
     options: {
       responsive: true, maintainAspectRatio: false,
-      scales: { r: { ticks: { color: '#4a5568', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,0.05)' } } },
-      plugins: { legend: { labels: { color: '#8892a4', font: { size: 11 } } } },
+      scales: { r: { ticks: { color: '#57606f', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,0.05)' } } },
+      plugins: { legend: { labels: { color: '#a0a8b5', font: { size: 11 } } } },
     },
   });
 }
@@ -220,12 +230,12 @@ function chartDefaults({ xLabel = '', yLabel = '' } = {}) {
   return {
     responsive: true, maintainAspectRatio: false,
     plugins: {
-      legend: { labels: { color: '#8892a4', font: { size: 11 } } },
-      tooltip: { backgroundColor: 'rgba(8,12,24,0.95)', titleColor: '#e8eaf0', bodyColor: '#8892a4', borderColor: 'rgba(0,255,136,0.3)', borderWidth: 1 },
+      legend: { labels: { color: '#a0a8b5', font: { size: 11 } } },
+      tooltip: { backgroundColor: 'rgba(22,25,32,0.98)', titleColor: '#f5f6fa', bodyColor: '#a0a8b5', borderColor: 'rgba(255,90,54,0.3)', borderWidth: 1 },
     },
     scales: {
-      x: { ticks: { color: '#4a5568', maxTicksLimit: 8, font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' }, title: { display: !!xLabel, text: xLabel, color: '#4a5568', font: { size: 10 } } },
-      y: { ticks: { color: '#4a5568', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' }, title: { display: !!yLabel, text: yLabel, color: '#4a5568', font: { size: 10 } } },
+      x: { ticks: { color: '#57606f', maxTicksLimit: 8, font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' }, title: { display: !!xLabel, text: xLabel, color: '#57606f', font: { size: 10 } } },
+      y: { ticks: { color: '#57606f', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' }, title: { display: !!yLabel, text: yLabel, color: '#57606f', font: { size: 10 } } },
     },
   };
 }

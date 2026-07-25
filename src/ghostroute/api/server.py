@@ -7,6 +7,7 @@ and warms up the data cache on startup.
 
 from __future__ import annotations
 
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -18,6 +19,8 @@ from ghostroute.api.config import get_settings
 from ghostroute.api.routes import dashboard, health, metrics
 from ghostroute.api.services.cache import DataCache
 from ghostroute.api.services.loader import DataLoader
+
+START_TIME = time.time()
 
 
 @asynccontextmanager

@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GhostRoute — Architecture & System Workflow Guide</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --border-color: #334155;
+            --accent-cyan: #38bdf8;
+            --accent-purple: #c084fc;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            line-height: 1.6;
+            margin: 0;
+            padding: 2rem;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 1.5rem;
+            margin-bottom: 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            color: var(--accent-cyan);
+            margin: 0;
+            font-size: 2rem;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            margin-top: 0.5rem;
+        }
+
+        .btn {
+            background-color: var(--accent-cyan);
+            color: var(--bg-color);
+            border: none;
+            padding: 0.75rem 1.5rem;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+            transform: translateY(-2px);
+        }
+
+        .section {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3);
+        }
+
+        h2 {
+            color: var(--accent-purple);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.5rem;
+            margin-top: 0;
+        }
+
+        .mermaid-container {
+            background: #090d16;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1.5rem;
+            overflow-x: auto;
+            display: flex;
+            justify-content: center;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        th, td {
+            border: 1px solid var(--border-color);
+            padding: 0.75rem 1rem;
+            text-align: left;
+        }
+
+        th {
+            background-color: #0f172a;
+            color: var(--accent-cyan);
+        }
+
+        code {
+            background: #090d16;
+            color: var(--accent-cyan);
+            padding: 0.2rem 0.4rem;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+
+        pre {
+            background: #090d16;
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            overflow-x: auto;
+            color: var(--text-primary);
+        }
+
+        @media print {
+            body { background: white; color: black; }
+            .section { background: white; border: 1px solid #ccc; box-shadow: none; }
+            .btn { display: none; }
+            h1, h2 { color: black; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <div>
+            <h1>GhostRoute — System Architecture & Workflow Guide</h1>
+            <div class="subtitle">Multi-Stage Lateral Movement Detection & Attack Path Reconstruction Pipeline</div>
+        </div>
+        <button class="btn" onclick="window.print()">Print / Save PDF</button>
+    </header>
+
+    <div class="section">
+        <h2>1. High-Level Architecture Diagram</h2>
+        <div class="mermaid-container">
+            <pre class="mermaid">
+flowchart TD
+    subgraph Phase1["Phase 1: Ingestion & Normalization"]
+        A1[Raw Logs: EVTX / LANL / Mordor / GOAD] --> A2[Adapter Registry & Parser]
+        A2 --> A3[CanonicalEvent Schema Validation]
+    end
+
+    subgraph Phase2["Phase 2: Feature Engineering & Profiling"]
+        A3 --> B1[EntityProfileStore Causal Tracking]
+        B1 --> B2[Temporal Extractors 12d]
+        B1 --> B3[Graph Centrality Extractors 15d]
+        B1 --> B4[Behaviour Extractors 15d]
+        B1 --> B5[Process Chain Extractors 10d]
+        B2 & B3 & B4 & B5 --> B6[FeatureFusion & 60d FeatureVector]
+    end
+
+    subgraph Phase3["Phase 3: Multi-Stage Hybrid Detection Engine"]
+        A3 & B6 --> C1[Stage 1: Sigma Rule Engine]
+        B6 --> C2[Stage 2: Isolation Forest Anomaly Model]
+        B6 --> C3[Stage 3: AutoEncoder Neural Scorer]
+        A3 --> C4[Stage 4: Threat Intel Lookup]
+        A3 --> C5[Stage 5: UEBA Behavioral Scorer]
+        C1 & C2 & C3 & C4 & C5 --> C6[Pre-Classifier Confidence Gate]
+        C6 -->|Score >= 0.20 or Flagged| C7[Stage 6: LightGBM Campaign Continuity Model]
+        C1 & C2 & C3 & C4 & C5 & C7 --> C8[Stage 7: Probabilistic Evidence Confidence Model PECM]
+    end
+
+    subgraph Phase4["Phase 4: Entity-Interaction Graph Construction"]
+        A3 & C8 --> D1[NetworkX MultiDiGraph Construction]
+        D1 --> D2[Centrality & Topology Annotations]
+        D2 --> D3[Precompute CCM Transition Matrix]
+    end
+
+    subgraph Phase5["Phase 5: Attack Path Reconstruction"]
+        D3 --> E1[Time-Respecting DFS Traversal]
+        E1 --> E2[Temporal Gap & Loop-Avoidance Constraints]
+        E2 --> E3[Path Confidence Scoring & Priority Ranking]
+    end
+
+    subgraph Phase6["Phase 6: Evidence Compilation & SOAR"]
+        E3 & C8 --> F1[SHAP Attribution Re-join]
+        F1 --> F2[Multi-Term Risk Scoring & Tiering]
+        F2 --> F3[Analyst Timeline Narrative Generation]
+        F3 --> F4[SOAR Playbook Automation Triggers]
+    end
+
+    Phase1 --> Phase2 --> Phase3 --> Phase4 --> Phase5 --> Phase6
+            </pre>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>2. Phase-by-Phase Deep Breakdown</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Phase</th>
+                    <th>Layer Name</th>
+                    <th>Core Inputs & Algorithms</th>
+                    <th>Output Artifacts</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Phase 1</td>
+                    <td>Ingestion & Canonical Normalization</td>
+                    <td>Adapter Registry, Multi-source parsing (EVTX, LANL, Mordor, GOAD), microsecond UTC normalization</td>
+                    <td><code>CanonicalEvent</code> JSONL</td>
+                </tr>
+                <tr>
+                    <td>Phase 2</td>
+                    <td>Causal Feature Engineering</td>
+                    <td><code>EntityProfileStore</code> (Causal streaming state, zero lookahead leakage), 60-dim feature extractors (Temporal, Graph, Behaviour, Process)</td>
+                    <td><code>FeatureVector</code> JSONL</td>
+                </tr>
+                <tr>
+                    <td>Phase 3</td>
+                    <td>Multi-Stage Detection Engine</td>
+                    <td>Sigma Pattern Engine, Calibrated Isolation Forest, AutoEncoder, Threat Intel, UEBA, Gated LightGBM CCM, PECM Calibration</td>
+                    <td><code>DetectionResult</code> JSONL</td>
+                </tr>
+                <tr>
+                    <td>Phase 4</td>
+                    <td>Interaction Graph Construction</td>
+                    <td>NetworkX MultiDiGraph, Network Centralities (PageRank, Betweenness), Precomputed Transition Matrix P(eB|eA)</td>
+                    <td><code>MultiDiGraph</code> JSON</td>
+                </tr>
+                <tr>
+                    <td>Phase 5</td>
+                    <td>Attack Path Reconstruction</td>
+                    <td>Time-Respecting DFS Traversal, 4h Temporal Gap Boundary, Immediate Loop Avoidance, Route Ranker</td>
+                    <td><code>AttackPath</code> JSONL</td>
+                </tr>
+                <tr>
+                    <td>Phase 6</td>
+                    <td>Evidence Compilation & SOAR</td>
+                    <td>SHAP Feature Attribution Re-join, 4-Term Risk Scoring (0–100), Timeline Narratives, SOAR Triggers</td>
+                    <td><code>EvidencePacket</code> JSONL</td>
+                </tr>
+                <tr>
+                    <td>Phase 7</td>
+                    <td>Testing & Verification Suite</td>
+                    <td>Pytest Suite (390 unit/integration tests), zero lookahead assertions, performance benchmarks</td>
+                    <td>390 Test Passes</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="section">
+        <h2>3. Full CLI Workflow</h2>
+        <pre><code># 1. Ingest
+uv run python -m ghostroute.cli ingest --source datasets/goad/goad_real.json --type goad --output out/goad_canonical.jsonl
+
+# 2. Featurize
+uv run python -m ghostroute.cli featurize --input out/goad_canonical.jsonl --output out/goad_features.jsonl
+
+# 3. Detect
+uv run python -m ghostroute.cli detect --canonical out/goad_canonical.jsonl --features out/goad_features.jsonl --rules-dir rules/sigma --if-model models/isolation_forest_v2.joblib --lgbm-model models/lightgbm_v2.joblib --output out/goad_detections.jsonl
+
+# 4. Build Graph
+uv run python -m ghostroute.cli build-graph --canonical out/goad_canonical.jsonl --detections out/goad_detections.jsonl --output out/goad_graph.json
+
+# 5. Reconstruct
+uv run python -m ghostroute.cli reconstruct --graph out/goad_graph.json --output out/goad_attack_paths.jsonl --min-hops 2
+
+# 6. Compile Evidence
+uv run python -m ghostroute.cli compile-evidence --paths out/goad_attack_paths.jsonl --detections out/goad_detections.jsonl --output out/goad_evidence.jsonl</code></pre>
+    </div>
+</div>
+
+<script>
+    mermaid.initialize({
+        startOnLoad: true,
+        theme: 'dark',
+        flowchart: {
+            useMaxWidth: true,
+            htmlLabels: true,
+            curve: 'basis'
+        }
+    });
+</script>
+</body>
+</html>

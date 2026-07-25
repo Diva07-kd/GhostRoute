@@ -41,7 +41,7 @@ def reconstruct_attack_paths(
 
     # Determine source_type from graph metadata or edges
     source_type = "unknown"
-    for u, v, k, data in graph.edges(keys=True, data=True):
+    for _u, _v, _k, data in graph.edges(keys=True, data=True):
         if "source_type" in data:
             source_type = data["source_type"]
             break
@@ -56,4 +56,7 @@ def reconstruct_attack_paths(
     # Sort descending by path_score
     attack_paths.sort(key=lambda p: p.path_score, reverse=True)
 
-    return attack_paths
+    from ghostroute.ranking.route_ranker import AttackPathRanker
+    ranked_paths = AttackPathRanker.rank_and_prioritize(attack_paths, limit=5)
+
+    return ranked_paths

@@ -32,7 +32,7 @@ def graph_summary(graph: nx.MultiDiGraph) -> dict[str, Any]:
     edge_count = graph.number_of_edges()
 
     flagged_count = 0
-    for u, v, k, data in graph.edges(keys=True, data=True):
+    for _u, _v, _k, data in graph.edges(keys=True, data=True):
         if data.get("is_flagged", False):
             flagged_count += 1
 

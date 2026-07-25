@@ -2,7 +2,7 @@
 Tests for Loop Avoidance & Visited Nodes Constraint (Constraint 2)
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from ghostroute.detection.schema import AnomalyScore, DetectionResult
 from ghostroute.graph.build import build_graph
@@ -17,7 +17,7 @@ def test_traversal_no_repeat_nodes():
     """
     e1 = CanonicalEvent(
         event_id="evt-1",
-        timestamp=datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 1, 10, 0, 0, tzinfo=UTC),
         source_type="goad",
         src_entity="A",
         dst_entity="B",
@@ -25,7 +25,7 @@ def test_traversal_no_repeat_nodes():
     )
     e2 = CanonicalEvent(
         event_id="evt-2",
-        timestamp=datetime(2026, 7, 1, 10, 5, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 1, 10, 5, 0, tzinfo=UTC),
         source_type="goad",
         src_entity="B",
         dst_entity="A",  # Loops back to A
@@ -33,7 +33,7 @@ def test_traversal_no_repeat_nodes():
     )
     e3 = CanonicalEvent(
         event_id="evt-3",
-        timestamp=datetime(2026, 7, 1, 10, 10, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 1, 10, 10, 0, tzinfo=UTC),
         source_type="goad",
         src_entity="A",
         dst_entity="C",

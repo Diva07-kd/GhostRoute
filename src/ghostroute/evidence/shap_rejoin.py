@@ -77,7 +77,7 @@ def lookup_shap_features(
         return None
 
     det = indexed_results[event_id]
-    if not det.technique_prediction:
+    if not det.campaign_link_prediction:
         return None
 
-    return det.technique_prediction.shap_top_features
+    return det.campaign_link_prediction.shap_top_features

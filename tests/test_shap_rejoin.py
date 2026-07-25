@@ -2,9 +2,8 @@
 Tests for SHAP features re-join logic
 """
 
-from pathlib import Path
 
-from ghostroute.detection.schema import AnomalyScore, DetectionResult, TechniquePrediction
+from ghostroute.detection.schema import AnomalyScore, DetectionResult, CampaignLinkPrediction
 from ghostroute.evidence.shap_rejoin import load_detection_results_by_event_id, lookup_shap_features
 
 
@@ -18,7 +17,7 @@ def test_shap_rejoin_graceful_missing_and_success(tmp_path):
         src_entity="A",
         dst_entity="B",
         anomaly_score=AnomalyScore(event_id="evt-success", raw_score=-0.8, is_anomalous=True),
-        technique_prediction=TechniquePrediction(
+        campaign_link_prediction=CampaignLinkPrediction(
             event_id="evt-success",
             predicted_class="T1047",
             predicted_probability=0.92,

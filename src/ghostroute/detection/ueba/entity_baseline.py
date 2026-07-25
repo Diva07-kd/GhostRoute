@@ -28,7 +28,7 @@ import math
 import pickle
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -72,7 +72,7 @@ class EntityProfile:
     last_seen: datetime | None = None
     alert_count: int = 0  # number of times this entity was flagged
 
-    def update(self, event: "CanonicalEvent") -> None:
+    def update(self, event: CanonicalEvent) -> None:
         """Update the profile with a new event."""
         ts = event.timestamp
         self.login_hour_hist[ts.hour] += 1
@@ -171,7 +171,7 @@ class EntityBaseline:
             )
         return self._profiles[entity_id]
 
-    def update(self, event: "CanonicalEvent") -> None:
+    def update(self, event: CanonicalEvent) -> None:
         """Update the profile for the event's src_entity."""
         if not event.src_entity:
             return
@@ -182,7 +182,7 @@ class EntityBaseline:
         """Get the profile for an entity, or None if unknown."""
         return self._profiles.get(entity_id)
 
-    def build_from_events(self, events: list["CanonicalEvent"]) -> None:
+    def build_from_events(self, events: list[CanonicalEvent]) -> None:
         """Build all profiles from a list of historical events."""
         for event in events:
             self.update(event)

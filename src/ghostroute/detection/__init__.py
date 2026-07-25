@@ -2,9 +2,9 @@
 
 from ghostroute.detection.schema import (
     AnomalyScore,
+    CampaignLinkPrediction,
     DetectionResult,
     RuleMatch,
-    TechniquePrediction,
 )
 
-__all__ = ["RuleMatch", "AnomalyScore", "TechniquePrediction", "DetectionResult"]
+__all__ = ["RuleMatch", "AnomalyScore", "CampaignLinkPrediction", "DetectionResult"]

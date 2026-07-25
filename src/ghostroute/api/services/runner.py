@@ -13,23 +13,18 @@ from pathlib import Path
 from typing import Any, Literal
 
 import joblib
-import networkx as nx
 import structlog
 
 from ghostroute.api.services.loader import DataLoader
-from ghostroute.pipeline.ingest import ingest_file
-from ghostroute.features.featurize import featurize_file, _read_canonical_events
-from ghostroute.detection.rules.rule_engine import RuleEngine
-
 from ghostroute.detection.engine import DetectionEngine
-from ghostroute.detection.anomaly.isolation_forest_model import score_events
-from ghostroute.detection.classifier.lightgbm_model import predict_with_shap
+from ghostroute.detection.rules.rule_engine import RuleEngine
+from ghostroute.evidence.build import build_evidence_packets
 from ghostroute.features.feature_schema import FeatureVector
-from ghostroute.schema.canonical_event import CanonicalEvent
+from ghostroute.features.featurize import _read_canonical_events, featurize_file
 from ghostroute.graph.build import build_graph
 from ghostroute.graph.persistence import save_graph
+from ghostroute.pipeline.ingest import ingest_file
 from ghostroute.reconstruction.reconstruct import reconstruct_attack_paths
-from ghostroute.evidence.build import build_evidence_packets
 
 log = structlog.get_logger(__name__)
 
@@ -47,7 +42,7 @@ def _read_feature_vectors(features_path: Path) -> list[FeatureVector]:
 def run_pipeline_for_upload(
     file_bytes: bytes,
     filename: str,
-    source_type: Literal["evtx", "goad", "lanl", "mordor"],
+    source_type: Literal["evtx", "goad", "lanl", "mordor", "universal"],
     loader: DataLoader,
     rules_dir: Path = Path("rules/sigma"),
     models_dir: Path = Path("models"),
@@ -95,17 +90,23 @@ def run_pipeline_for_upload(
             if_path = models_dir / "isolation_forest_lanl.joblib"
         elif source_type == "mordor":
             if_path = models_dir / "isolation_forest_mordor.joblib"
+        elif source_type == "universal":
+            if_path = models_dir / "isolation_forest_universal.pkl"
         else:
             if_path = models_dir / "isolation_forest_v2.joblib"
             if not if_path.exists():
                 if_path = models_dir / "isolation_forest_lanl.joblib"
 
         if not if_path.exists():
+            # final fallback to universal pkl
+            if_path = models_dir / "isolation_forest_universal.pkl"
+
+        if not if_path.exists():
             raise FileNotFoundError(f"Anomaly model not found: {if_path}")
 
         if_model = joblib.load(if_path)
 
-        lgbm_path = models_dir / "lightgbm_v2.joblib"
+        lgbm_path = models_dir / "lgbm_classifier.pkl"
         if not lgbm_path.exists():
             lgbm_path = models_dir / "lightgbm.joblib"
 
@@ -118,15 +119,19 @@ def run_pipeline_for_upload(
         )
 
         events = _read_canonical_events(canonical_path)
-        features = _read_feature_vectors(features_path)
+        # Construct graph from all canonical events first (Graph Construction Layer)
+        graph = build_graph(events)
 
+        # Run detections (Evidence Annotation Layer)
+        features = _read_feature_vectors(features_path)
         detections = list(de.run(events, features))
         with open(detections_path, "w", encoding="utf-8") as f:
             for d in detections:
                 f.write(d.to_jsonl_line() + "\n")
 
-        # --- Phase 4: Graph ---
-        graph = build_graph(events, detections)
+        # Annotate graph with detection metrics
+        from ghostroute.graph.build import annotate_graph
+        graph = annotate_graph(graph, detections)
         save_graph(graph, graph_path)
 
         # --- Phase 5: Reconstruct ---

@@ -2,7 +2,7 @@
 Tests for Configurable Temporal Gap Bound (Constraint 1)
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from ghostroute.detection.schema import AnomalyScore, DetectionResult
 from ghostroute.graph.build import build_graph
@@ -18,7 +18,7 @@ def test_traversal_temporal_gap_boundaries():
     """
     e1 = CanonicalEvent(
         event_id="evt-1",
-        timestamp=datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 1, 10, 0, 0, tzinfo=UTC),
         source_type="goad",
         src_entity="A",
         dst_entity="B",
@@ -26,7 +26,7 @@ def test_traversal_temporal_gap_boundaries():
     )
     e2_inside = CanonicalEvent(
         event_id="evt-2-inside",
-        timestamp=datetime(2026, 7, 1, 11, 0, 0, tzinfo=timezone.utc),  # 1 hour gap
+        timestamp=datetime(2026, 7, 1, 11, 0, 0, tzinfo=UTC),  # 1 hour gap
         source_type="goad",
         src_entity="B",
         dst_entity="C",
@@ -34,7 +34,7 @@ def test_traversal_temporal_gap_boundaries():
     )
     e3_outside = CanonicalEvent(
         event_id="evt-3-outside",
-        timestamp=datetime(2026, 7, 1, 15, 0, 0, tzinfo=timezone.utc),  # 5 hours gap from e1, 4 hours from e2
+        timestamp=datetime(2026, 7, 1, 15, 0, 0, tzinfo=UTC),  # 5 hours gap from e1, 4 hours from e2
         source_type="goad",
         src_entity="C",
         dst_entity="D",
@@ -71,7 +71,7 @@ def test_traversal_temporal_gap_boundaries():
     # Case A: max_gap_seconds = 7200 (2 hours)
     # e1 -> e2_inside is 1 hr (should chain).
     # e2_inside -> e3_outside is 4 hrs (should NOT chain).
-    paths_short = find_time_respecting_paths(graph, max_gap_seconds=7200, min_hops=2)
+    paths_short = find_time_respecting_paths(graph, max_gap_seconds=7200, min_hops=2, filter_subpaths=False)
 
     assert len(paths_short) == 1
     p = paths_short[0]
@@ -84,7 +84,7 @@ def test_traversal_temporal_gap_boundaries():
     # Since any flagged edge can be a seed, we get paths starting from:
     # 1. evt-1: [evt-1, evt-2-inside, evt-3-outside] (length 3)
     # 2. evt-2-inside: [evt-2-inside, evt-3-outside] (length 2)
-    paths_long = find_time_respecting_paths(graph, max_gap_seconds=18000, min_hops=2)
+    paths_long = find_time_respecting_paths(graph, max_gap_seconds=18000, min_hops=2, filter_subpaths=False)
 
     assert len(paths_long) == 2
     # Verify presence of the 3-hop path

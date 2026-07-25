@@ -15,25 +15,24 @@ experiment artifacts under `evaluation/experiments/exp_001_benchmark/`.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import joblib
 import numpy as np
 from sklearn.metrics import (
-    accuracy_score,
     auc,
     brier_score_loss,
-    confusion_matrix,
-    f1_score,
     matthews_corrcoef,
     precision_recall_curve,
-    precision_score,
-    recall_score,
     roc_auc_score,
 )
 
-from ghostroute.detection.anomaly.isolation_forest_model import build_training_matrix, fit_isolation_forest, score_events
+from ghostroute.detection.anomaly.isolation_forest_model import (
+    build_training_matrix,
+    fit_isolation_forest,
+    score_events,
+)
 from ghostroute.detection.engine import DetectionEngine
 from ghostroute.detection.rules.rule_engine import RuleEngine
 from ghostroute.detection.rules.sigma_loader import load_sigma_rule
@@ -107,10 +106,10 @@ def evaluate_pipeline():
 
         y_pred_if = np.array([score.is_anomalous for score in anomaly_scores])
 
-        tp = int(np.sum((y_true == True) & (y_pred_if == True)))
-        fp = int(np.sum((y_true == False) & (y_pred_if == True)))
-        tn = int(np.sum((y_true == False) & (y_pred_if == False)))
-        fn = int(np.sum((y_true == True) & (y_pred_if == False)))
+        tp = int(np.sum((y_true) & (y_pred_if)))
+        fp = int(np.sum((~y_true) & (y_pred_if)))
+        tn = int(np.sum((~y_true) & (~y_pred_if)))
+        fn = int(np.sum((y_true) & (~y_pred_if)))
 
         fpr = fp / negatives if negatives > 0 else 0.0
         fnr = fn / positives if positives > 0 else 0.0
@@ -168,10 +167,10 @@ def evaluate_pipeline():
     print("\n--- Evaluating Rule Engine Standalone ---")
     y_pred_rules = np.array([bool(rule_engine.evaluate(e)) for e in canonical_events])
 
-    r_tp = int(np.sum((y_true == True) & (y_pred_rules == True)))
-    r_fp = int(np.sum((y_true == False) & (y_pred_rules == True)))
-    r_tn = int(np.sum((y_true == False) & (y_pred_rules == False)))
-    r_fn = int(np.sum((y_true == True) & (y_pred_rules == False)))
+    r_tp = int(np.sum((y_true) & (y_pred_rules)))
+    r_fp = int(np.sum((~y_true) & (y_pred_rules)))
+    r_tn = int(np.sum((~y_true) & (~y_pred_rules)))
+    r_fn = int(np.sum((y_true) & (~y_pred_rules)))
 
     r_prec = r_tp / (r_tp + r_fp) if (r_tp + r_fp) > 0 else 0.0
     r_rec = r_tp / (r_tp + r_fn) if (r_tp + r_fn) > 0 else 0.0
@@ -243,10 +242,10 @@ def evaluate_pipeline():
 
     y_pred_e2e = np.array([r.is_flagged for r in results])
 
-    e2e_tp = int(np.sum((y_true == True) & (y_pred_e2e == True)))
-    e2e_fp = int(np.sum((y_true == False) & (y_pred_e2e == True)))
-    e2e_tn = int(np.sum((y_true == False) & (y_pred_e2e == False)))
-    e2e_fn = int(np.sum((y_true == True) & (y_pred_e2e == False)))
+    e2e_tp = int(np.sum((y_true) & (y_pred_e2e)))
+    e2e_fp = int(np.sum((~y_true) & (y_pred_e2e)))
+    e2e_tn = int(np.sum((~y_true) & (~y_pred_e2e)))
+    e2e_fn = int(np.sum((y_true) & (~y_pred_e2e)))
 
     e2e_fpr = e2e_fp / negatives if negatives > 0 else 0.0
     e2e_fnr = e2e_fn / positives if positives > 0 else 0.0
@@ -258,8 +257,8 @@ def evaluate_pipeline():
     lgbm_probs = []
     if lgbm_model is not None:
         for r in results:
-            if r.technique_prediction is not None:
-                lgbm_probs.append(r.technique_prediction.predicted_probability)
+            if r.campaign_link_prediction is not None:
+                lgbm_probs.append(r.campaign_link_prediction.predicted_probability)
             else:
                 lgbm_probs.append(0.0)
         lgbm_probs = np.array(lgbm_probs)
@@ -307,7 +306,7 @@ def evaluate_pipeline():
     # Save Experiment JSON Artifacts
     metrics_export = {
         "experiment_id": "exp_001_benchmark",
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "total_events": total_events,
         "isolation_forest_standalone": if_standalone,
         "rules_standalone": rules_standalone,

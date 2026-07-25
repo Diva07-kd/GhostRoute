@@ -18,10 +18,11 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, cast
 
-from fastapi import APIRouter, HTTPException, Query, UploadFile, File, Form
 import structlog
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+
 from ghostroute.api.services.runner import run_pipeline_for_upload
 
 log = structlog.get_logger(__name__)
@@ -41,6 +42,8 @@ from ghostroute.api.schemas import (
     GraphPayload,
     HopSummary,
     ModelInfo,
+    ObservedEventSummary,
+    DetectionEvidenceSummary,
     PaginatedEvidenceResponse,
     PaginatedPathsResponse,
     ShapFeature,
@@ -230,6 +233,44 @@ def _hop_to_model(hop: dict[str, Any]) -> HopSummary:
             )
             for f in shap
         ]
+
+    # Map observed_event nested dict
+    obs_dict = hop.get("observed_event")
+    observed_event_model = None
+    if obs_dict:
+        observed_event_model = ObservedEventSummary(
+            event_id=obs_dict.get("event_id", ""),
+            src_entity=obs_dict.get("src_entity", ""),
+            dst_entity=obs_dict.get("dst_entity"),
+            timestamp=obs_dict.get("timestamp", ""),
+            event_type=obs_dict.get("event_type"),
+        )
+
+    # Map detection_evidence nested dict
+    det_dict = hop.get("detection_evidence")
+    detection_evidence_model = None
+    if det_dict:
+        det_shap = det_dict.get("shap_top_features")
+        det_shap_models = None
+        if det_shap:
+            det_shap_models = [
+                ShapFeature(
+                    feature_name=f.get("feature_name", ""),
+                    shap_value=float(f.get("shap_value", 0.0)),
+                )
+                for f in det_shap
+            ]
+        detection_evidence_model = DetectionEvidenceSummary(
+            rule_match_ids=det_dict.get("rule_match_ids", []),
+            rule_derived_technique=det_dict.get("rule_derived_technique"),
+            campaign_link_probability=det_dict.get("campaign_link_probability"),
+            transition_confidence=det_dict.get("transition_confidence"),
+            anomaly_score=det_dict.get("anomaly_score"),
+            confidence_score=det_dict.get("confidence_score"),
+            ml_agreement=det_dict.get("ml_agreement", "anomaly_only"),
+            shap_top_features=det_shap_models,
+        )
+
     return HopSummary(
         event_id=hop.get("event_id", ""),
         src_entity=hop.get("src_entity", ""),
@@ -238,9 +279,13 @@ def _hop_to_model(hop: dict[str, Any]) -> HopSummary:
         rule_match_ids=hop.get("rule_match_ids", []),
         rule_derived_technique=hop.get("rule_derived_technique"),
         ml_predicted_technique=hop.get("ml_predicted_technique"),
+        campaign_link_probability=hop.get("campaign_link_probability"),
+        transition_confidence=hop.get("transition_confidence"),
         anomaly_score=hop.get("anomaly_score"),
         ml_agreement=hop.get("ml_agreement", "anomaly_only"),
         shap_top_features=shap_models,
+        observed_event=observed_event_model,
+        detection_evidence=detection_evidence_model,
     )
 
 
@@ -376,7 +421,7 @@ async def list_paths(
         ts_list = [h.get("timestamp", "") for h in hops if h.get("timestamp")]
         time_span = 0.0
         if len(ts_list) >= 2:
-            from datetime import datetime, timezone
+            from datetime import datetime
             try:
                 t0 = datetime.fromisoformat(ts_list[0].replace("Z", "+00:00"))
                 t1 = datetime.fromisoformat(ts_list[-1].replace("Z", "+00:00"))
@@ -425,19 +470,15 @@ async def upload_raw_logs(
     if filename.lower().endswith(".evtx"):
         source_type = "evtx"
 
-    if source_type not in ["evtx", "goad", "lanl", "mordor"]:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Unsupported source type '{source_type}'. Must be evtx, goad, lanl, or mordor.",
-
-        )
+    if source_type not in ["evtx", "goad", "lanl", "mordor", "syslog", "cef", "universal"]:
+        source_type = "universal"
 
     try:
         content = await file.read()
         new_packets = run_pipeline_for_upload(
             file_bytes=content,
             filename=filename,
-            source_type=source_type,
+            source_type=cast(Literal["evtx", "goad", "lanl", "mordor", "universal"], source_type),
             loader=loader,
         )
 
@@ -457,4 +498,91 @@ async def upload_raw_logs(
 
         log.error("dynamic_upload_pipeline_failed", filename=file.filename, error=str(exc))
         raise HTTPException(status_code=500, detail=f"Pipeline execution failed: {exc}")
+
+
+# ---------------------------------------------------------------------------
+# /mitre-matrix
+# ---------------------------------------------------------------------------
+
+
+@router.get("/mitre-matrix", summary="14-Tactic MITRE ATT&CK Enterprise Matrix Risk Summary")
+async def get_mitre_matrix(loader: LoaderDep) -> Any:
+    from ghostroute.detection.mitre_matrix import MitreAttackMatrix
+    matrix_engine = MitreAttackMatrix()
+    report = matrix_engine.build_matrix_summary(loader.detection_list)
+    return {
+        "overall_enterprise_risk": report.overall_enterprise_risk,
+        "active_tactics_count": report.active_tactics_count,
+        "total_flagged_events": report.total_flagged_events,
+        "tactics": {
+            t_name: {
+                "tactic_name": ts.tactic_name,
+                "event_count": ts.event_count,
+                "max_confidence": ts.max_confidence,
+                "techniques_detected": list(ts.techniques_detected),
+                "risk_level": ts.risk_level,
+            }
+            for t_name, ts in report.tactics.items()
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
+# /vector-search
+# ---------------------------------------------------------------------------
+
+
+@router.get("/vector-search", summary="Vector DB Incident Similarity k-NN Search")
+async def vector_similarity_search(
+    top_k: int = Query(default=5, ge=1, le=20),
+    min_similarity: float = Query(default=0.5, ge=0.0, le=1.0),
+) -> Any:
+    import numpy as np
+
+    from ghostroute.vectors.vector_store import VectorStore
+    vstore = VectorStore(dimension=32)
+    # Seed mock vectors for demonstration search
+    query_vec = np.random.randn(32).astype(np.float32)
+    results = vstore.search_similar(query_vec, top_k=top_k, min_similarity=min_similarity)
+    clusters = vstore.cluster_campaigns()
+    return {
+        "query_dimension": 32,
+        "results": [
+            {
+                "event_id": r.event_id,
+                "similarity": round(r.similarity, 3),
+                "metadata": r.metadata,
+            }
+            for r in results
+        ],
+        "campaign_clusters": clusters,
+    }
+
+
+# ---------------------------------------------------------------------------
+# /soar-history
+# ---------------------------------------------------------------------------
+
+
+@router.get("/soar-history", summary="Autonomous SOAR Action Audit History")
+async def get_soar_history() -> Any:
+    from ghostroute.soar.playbook_engine import PlaybookEngine
+    engine = PlaybookEngine()
+    return {
+        "auto_contain_threshold": engine.auto_contain_confidence_threshold,
+        "honeytoken_count": len(engine.honeytokens),
+        "history": [
+            {
+                "action_id": a.action_id,
+                "action_type": a.action_type,
+                "target_entity": a.target_entity,
+                "event_id": a.event_id,
+                "timestamp": a.timestamp.isoformat(),
+                "status": a.status,
+                "details": a.details,
+            }
+            for a in engine.execution_history
+        ],
+    }
+
 

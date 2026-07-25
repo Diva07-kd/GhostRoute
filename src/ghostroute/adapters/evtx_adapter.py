@@ -72,15 +72,27 @@ log = structlog.get_logger(__name__)
 _EVENT_ID_MAP: dict[int, EventType] = {
     4624: EventType.logon,
     4625: EventType.logon_failed,
+    4634: EventType.logon,
+    4648: EventType.logon,
+    4672: EventType.other,
     4688: EventType.process_create,
+    4697: EventType.service_install,
+    4698: EventType.process_create,
+    4720: EventType.other,
+    4722: EventType.other,
+    4728: EventType.other,
+    4732: EventType.other,
+    4765: EventType.other,  # SID History Added
     4768: EventType.kerberos_auth,
     4769: EventType.kerberos_auth,
     4776: EventType.logon,
-    4697: EventType.service_install,
+    5140: EventType.network_connection,
+    5145: EventType.network_connection,
     # Sysmon event IDs
     1: EventType.process_create,
     3: EventType.network_connection,
     10: EventType.file_access,
+    11: EventType.file_access,
     # PowerShell Event IDs
     4103: EventType.other,
     4104: EventType.other,
@@ -92,10 +104,13 @@ _SUPPORTED_EVENT_IDS = set(_EVENT_ID_MAP.keys())
 
 def _parse_timestamp(raw: str) -> datetime:
     """Parse an ISO-8601 or Windows FILETIME string to UTC-aware datetime."""
-    dt = dateutil_parser.parse(raw)
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=UTC)
-    return dt.astimezone(UTC)
+    try:
+        dt = dateutil_parser.parse(raw)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=UTC)
+        return dt.astimezone(UTC)
+    except Exception:
+        return datetime.now(UTC)
 
 
 class EvtxAdapter(BaseAdapter):
@@ -209,38 +224,58 @@ def _xml_to_dict(xml_str: str) -> dict[str, Any]:
     """
     Convert an EVTX record's XML string into a nested dict.
     Produces the same shape as a JSON-exported event for unified processing.
+    Robust against missing or custom XML namespaces, UserData, and raw Data nodes.
     """
-    root = ET.fromstring(xml_str)
-    ns = {"e": "http://schemas.microsoft.com/win/2004/08/events/event"}
+    try:
+        root = ET.fromstring(xml_str)
+    except Exception:
+        return {}
 
-    system = root.find("e:System", ns)
-    event_data_el = root.find("e:EventData", ns)
+    def local_tag(el: ET.Element) -> str:
+        return el.tag.split("}")[-1] if "}" in el.tag else el.tag
 
-    def get_text(parent: ET.Element | None, tag: str) -> str:
-        if parent is None:
-            return ""
-        el = parent.find(f"e:{tag}", ns)
-        return el.text or "" if el is not None else ""
+    system_el = None
+    event_data_el = None
+    user_data_el = None
 
-    # Extract EventID (may be wrapped in a Qualifiers attribute)
-    eid_el = system.find("e:EventID", ns) if system is not None else None
-    event_id_val = eid_el.text if eid_el is not None else ""
+    for child in root:
+        tag = local_tag(child)
+        if tag == "System":
+            system_el = child
+        elif tag == "EventData":
+            event_data_el = child
+        elif tag == "UserData":
+            user_data_el = child
 
-    # Extract SystemTime attribute from TimeCreated tag
-    tc_el = system.find("e:TimeCreated", ns) if system is not None else None
-    time_created_val = tc_el.get("SystemTime", "") if tc_el is not None else ""
+    event_id_val = ""
+    time_created_val = ""
+    computer_val = ""
 
-    # Parse EventData Name/Value pairs
-    event_data: dict[str, str] = {}
+    if system_el is not None:
+        for s_child in system_el:
+            stag = local_tag(s_child)
+            if stag == "EventID":
+                event_id_val = s_child.text or ""
+            elif stag == "TimeCreated":
+                time_created_val = s_child.get("SystemTime") or s_child.text or ""
+            elif stag == "Computer":
+                computer_val = s_child.text or ""
+
+    event_data: dict[str, Any] = {}
+
     if event_data_el is not None:
-        for data in event_data_el.findall("e:Data", ns):
-            name = data.get("Name", "")
-            event_data[name] = data.text or ""
+        for idx, d_child in enumerate(event_data_el):
+            name = d_child.get("Name") or f"Data_{idx}"
+            event_data[name] = d_child.text or ""
+    elif user_data_el is not None:
+        for ud_child in user_data_el:
+            for sub in ud_child:
+                event_data[local_tag(sub)] = sub.text or ""
 
     return {
         "EventID": event_id_val,
         "TimeCreated": time_created_val,
-        "Computer": get_text(system, "Computer") if system is not None else "",
+        "Computer": computer_val,
         "EventData": event_data,
     }
 
@@ -265,14 +300,16 @@ def _dict_to_canonical(
         or ""
     )
     try:
-        event_id_int = int(str(event_id_raw).split("#")[0].strip())
-    except (ValueError, TypeError) as exc:
-        raise ValueError(f"Cannot parse EventID from {event_id_raw!r}") from exc
+        event_id_int = int(str(event_id_raw).split("#")[0].strip()) if event_id_raw else 0
+    except (ValueError, TypeError):
+        event_id_int = 0
 
-    if event_id_int not in _SUPPORTED_EVENT_IDS:
+    if event_id_int in _EVENT_ID_MAP:
+        event_type = _EVENT_ID_MAP[event_id_int]
+    elif 1 <= event_id_int <= 9999:
+        event_type = EventType.other
+    else:
         return None
-
-    event_type = _EVENT_ID_MAP[event_id_int]
 
     # --------------- Timestamp ---------------
     ts_raw = (
@@ -283,8 +320,11 @@ def _dict_to_canonical(
         or ""
     )
     if not ts_raw:
-        raise ValueError("No timestamp found")
-    timestamp = _parse_timestamp(str(ts_raw))
+        return None
+    try:
+        timestamp = _parse_timestamp(str(ts_raw))
+    except Exception:
+        return None
 
     # --------------- EventData ---------------
     event_data: dict[str, Any] = (

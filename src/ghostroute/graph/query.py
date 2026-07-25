@@ -37,7 +37,7 @@ def get_outgoing_edges_sorted(graph: nx.MultiDiGraph, node: str) -> list[dict[st
 
     outgoing_edges = []
     # in MultiDiGraph, out_edges(node, keys=True, data=True) returns (u, v, key, data)
-    for u, v, key, data in graph.out_edges(node, keys=True, data=True):
+    for u, v, _key, data in graph.out_edges(node, keys=True, data=True):
         edge_dict = dict(data)
         edge_dict["src_entity"] = u
         edge_dict["dst_entity"] = v
@@ -64,7 +64,7 @@ def get_incoming_edges_sorted(graph: nx.MultiDiGraph, node: str) -> list[dict[st
         return []
 
     incoming_edges = []
-    for u, v, key, data in graph.in_edges(node, keys=True, data=True):
+    for u, v, _key, data in graph.in_edges(node, keys=True, data=True):
         edge_dict = dict(data)
         edge_dict["src_entity"] = u
         edge_dict["dst_entity"] = v
@@ -96,7 +96,7 @@ def get_edges_in_time_window(
     dt_end = _parse_timestamp(end)
 
     matching_edges = []
-    for u, v, key, data in graph.edges(keys=True, data=True):
+    for u, v, _key, data in graph.edges(keys=True, data=True):
         ts = _parse_timestamp(data["timestamp"])
         if dt_start <= ts <= dt_end:
             edge_dict = dict(data)

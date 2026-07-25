@@ -46,9 +46,9 @@ class AnomalyScore(BaseModel):
     )
 
 
-class TechniquePrediction(BaseModel):
+class CampaignLinkPrediction(BaseModel):
     """
-    Represents the output of the supervised LightGBM technique classifier,
+    Represents the output of the Campaign Continuity Model (CCM) prediction,
     including SHAP explanatory values for the top features.
     """
 
@@ -56,10 +56,10 @@ class TechniquePrediction(BaseModel):
 
     event_id: str = Field(description="The event_id of the classified event.")
     predicted_class: str = Field(
-        description="The predicted MITRE ATT&CK technique label or 'benign'."
+        description="The predicted class: 'malicious' (campaign link) or 'benign'."
     )
     predicted_probability: float = Field(
-        description="Model confidence score (probability) for the predicted class."
+        description="Model campaign continuity probability [0.0–1.0]."
     )
     shap_top_features: list[dict[str, Any]] = Field(
         description=(
@@ -76,7 +76,7 @@ class DetectionResult(BaseModel):
     The unified detection output for a single ingested event.
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     event_id: str = Field(description="Join key back to the CanonicalEvent.")
     timestamp: datetime = Field(description="Passthrough event timestamp.")
@@ -89,12 +89,16 @@ class DetectionResult(BaseModel):
     anomaly_score: AnomalyScore = Field(
         description="The Isolation Forest anomaly evaluation result."
     )
-    technique_prediction: TechniquePrediction | None = Field(
+    campaign_link_prediction: CampaignLinkPrediction | None = Field(
         default=None,
+        validation_alias="technique_prediction",
         description=(
-            "The LightGBM classification result. Only populated when the event is flagged "
-            "by a rule match or marked as anomalous (is_anomalous=True)."
+            "The Campaign Continuity prediction result."
         ),
+    )
+    campaign_link_probability: float | None = Field(
+        default=None,
+        description="Precomputed campaign continuity probability from CCM."
     )
     is_flagged: bool = Field(
         description=(
@@ -143,6 +147,6 @@ class DetectionResult(BaseModel):
         return self.model_dump_json()
 
     @classmethod
-    def from_jsonl_line(cls, line: str) -> "DetectionResult":
+    def from_jsonl_line(cls, line: str) -> DetectionResult:
         """Deserialise from a single JSON line."""
         return cls.model_validate_json(line)

@@ -14,9 +14,12 @@ from ghostroute.api.config import get_settings
 from ghostroute.api.dependencies import CacheDep, LoaderDep
 from ghostroute.api.schemas import ArtifactStatus, HealthResponse
 
+import time
+
 router = APIRouter(tags=["Health"])
 
 _VERSION = "7.0.0"
+START_TIME = time.time()
 
 
 def _artifact_status(path: Path) -> ArtifactStatus:
@@ -49,9 +52,12 @@ async def health(loader: LoaderDep, cache: CacheDep) -> HealthResponse:
         "canonical": _artifact_status(cfg.canonical_path),
     }
     all_ready = all(a.exists for a in artifacts.values())
+    uptime = time.time() - START_TIME
     return HealthResponse(
         status="healthy" if (loader.is_loaded and all_ready) else "degraded",
         version=_VERSION,
         artifacts=artifacts,
         cache_hit=cache.has("dashboard_stats"),
+        uptime_seconds=uptime,
+        ready=loader.is_loaded,
     )

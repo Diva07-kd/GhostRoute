@@ -4,8 +4,6 @@ Tests for Model Evolution, Versioning, and Multi-Dataset Feature Merging
 
 from pathlib import Path
 
-import joblib
-
 MODELS_DIR = Path("models")
 
 

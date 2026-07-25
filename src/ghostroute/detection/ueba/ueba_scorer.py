@@ -23,7 +23,6 @@ Usage:
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -77,7 +76,7 @@ class UebaScorer:
         self.baseline = baseline
         self.threshold = threshold
 
-    def score(self, event: "CanonicalEvent") -> UebaScore:
+    def score(self, event: CanonicalEvent) -> UebaScore:
         """
         Compute UEBA score for a single CanonicalEvent.
 
@@ -147,6 +146,6 @@ class UebaScorer:
             entity_id=entity_id,
         )
 
-    def score_batch(self, events: list["CanonicalEvent"]) -> list[UebaScore]:
+    def score_batch(self, events: list[CanonicalEvent]) -> list[UebaScore]:
         """Score a list of events. Returns one UebaScore per event."""
         return [self.score(event) for event in events]

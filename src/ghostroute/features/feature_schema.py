@@ -2,43 +2,106 @@
 GhostRoute — Feature Vector Schema (Phase 2)
 =============================================
 `FeatureVector` is the output contract of the Feature Engineering phase and
-the *input* contract for every downstream stage (Detection Engine, Graph Engine).
-
-Design principle: same strict discipline as Phase 1's CanonicalEvent.
-  - `extra="forbid"` — no silent field drift
-  - `event_id` is the join key back to the source CanonicalEvent
-  - All features are computed **causally** — only from events that occurred
-    strictly before the current event. See entity_profile.py for the
-    read-before-write invariant that enforces this.
-
-Field naming convention
------------------------
-  *_prior_count  — count of occurrences BEFORE this event (excludes current)
-  *_is_novel     — True if the prior count is zero (first-ever observation)
-  *_for_src_entity — scoped to the source entity (not global)
+the *input* contract for downstream stages.
 """
 
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
+
+
+class TemporalFeatures(BaseModel):
+    """Temporal and timing behaviors."""
+    model_config = ConfigDict(extra="ignore")
+
+    hour_of_day: float = Field(ge=0.0, le=23.0)
+    day_of_week: float = Field(ge=0.0, le=6.0)
+    is_off_hours: bool
+    seconds_since_last_event_for_src_entity: float | None = None
+    authentication_burst_count: float = 0.0
+    failed_login_ratio: float = 0.0
+    successful_login_ratio: float = 0.0
+    mean_interarrival_time: float = 0.0
+    login_frequency: float = 0.0
+    beacon_interval_mean: float = 0.0
+    beacon_interval_std: float = 0.0
+    time_since_last_same_user: float | None = None
+    time_since_last_same_host: float | None = None
+    time_since_last_lateral_move: float | None = None
+    rapid_reauthentication: bool = False
+    authentication_entropy: float = 0.0
+
+
+class GraphFeatures(BaseModel):
+    """Topology and graph structural features."""
+    model_config = ConfigDict(extra="ignore")
+
+    host_degree: float = 0.0
+    host_in_degree: float = 0.0
+    host_out_degree: float = 0.0
+    betweenness_centrality: float = 0.0
+    closeness_centrality: float = 0.0
+    pagerank: float = 0.0
+    host_centrality_rank: float = 0.0
+    shared_neighbors: float = 0.0
+    jaccard_similarity: float = 0.0
+    graph_distance: float = -1.0
+    common_parent_hosts: float = 0.0
+    entity_revisit_count: float = 0.0
+    pivot_host_score: float = 0.0
+    community_membership: float = 0.0
+    bridge_node_score: float = 0.0
+
+
+class BehaviourFeatures(BaseModel):
+    """Lateral movement and attack pattern behaviors."""
+    model_config = ConfigDict(extra="ignore")
+
+    src_dst_pair_prior_count: int = Field(default=0, ge=0)
+    src_dst_pair_is_novel: bool = True
+    dst_entity_fanout_for_src_entity: int = Field(default=0, ge=0)
+    event_type_prior_count_for_src_entity: int = Field(default=0, ge=0)
+    lateral_speed: float = 0.0
+    privilege_escalation_depth: float = 0.0
+    credential_reuse_score: float = 0.0
+    admin_tool_usage_count: float = 0.0
+    service_creation_frequency: float = 0.0
+    process_injection_indicator: bool = False
+    remote_execution_count: float = 0.0
+    credential_access_frequency: float = 0.0
+    unique_destination_count: float = 0.0
+    unique_source_count: float = 0.0
+    session_overlap_score: float = 0.0
+    host_hopping_rate: float = 0.0
+    command_diversity: float = 0.0
+    living_off_the_land_score: float = 0.0
+    recon_activity_score: float = 0.0
+
+
+class ProcessFeatures(BaseModel):
+    """Process context, rarity, and parent-child consistency."""
+    model_config = ConfigDict(extra="ignore")
+
+    process_prior_count_for_src_entity: int | None = Field(default=None, ge=0)
+    process_chain_depth: float = 0.0
+    parent_process_depth: float = 0.0
+    child_process_count: float = 0.0
+    ancestry_entropy: float = 0.0
+    command_line_similarity: float = 0.0
+    process_rarity: float = 0.0
+    new_process_after_login: bool = False
+    service_spawn_depth: float = 0.0
+    parent_child_consistency: float = 1.0
+    process_transition_probability: float = 1.0
 
 
 class FeatureVector(BaseModel):
     """
-    Behavioural feature representation of a single CanonicalEvent.
-
-    Every field in this model is either:
-      (a) a passthrough from CanonicalEvent (for joining / evaluation), or
-      (b) a feature computed causally from the EntityProfileStore state
-          at the time the event was processed.
-
-    IMPORTANT: Do NOT add features that depend on global dataset statistics
-    computed over the entire file. All features must be derivable from the
-    running state accumulated up to (but not including) the current event.
-    Any violation of this is a lookahead-leakage bug that will silently
-    corrupt model evaluation metrics.
+    Structured representation of a single CanonicalEvent's feature vectors.
+    Supports backward compatibility with the legacy flat model interface.
     """
 
     model_config = ConfigDict(
@@ -46,161 +109,189 @@ class FeatureVector(BaseModel):
         frozen=False,
     )
 
-    # ------------------------------------------------------------------
-    # Join key + passthroughs (no computation — copied from CanonicalEvent)
-    # ------------------------------------------------------------------
-    event_id: str = Field(
-        description=(
-            "Join key back to the source CanonicalEvent. "
-            "Phase 3 uses this to pair FeatureVector rows with CanonicalEvent "
-            "rows when assembling the training dataframe."
-        )
-    )
+    # Join key + passthroughs
+    event_id: str
+    timestamp: datetime
+    src_entity: str
+    dst_entity: str | None = None
+    event_type: str
+    technique_label: str | None = None
 
-    timestamp: datetime = Field(
-        description=(
-            "UTC-aware event time. Passthrough from CanonicalEvent. "
-            "Required by Phase 3 for train/test temporal splits."
-        )
-    )
+    # Nested groupings (Feature categories)
+    temporal: TemporalFeatures
+    graph: GraphFeatures
+    behaviour: BehaviourFeatures
+    process: ProcessFeatures
 
-    src_entity: str = Field(
-        description="Source entity. Passthrough — used as a group-by key for evaluation."
-    )
+    @model_validator(mode="before")
+    @classmethod
+    def preprocess_flat_fields(cls, data: Any) -> Any:
+        """Permit loading of legacy flat JSON data by mapping fields dynamically."""
+        if not isinstance(data, dict):
+            return data
 
-    dst_entity: str | None = Field(
-        default=None,
-        description="Destination entity. Passthrough — used as a group-by key for evaluation.",
-    )
+        # Map temporal features
+        if "temporal" not in data:
+            data["temporal"] = {
+                "hour_of_day": float(data.get("hour_of_day", 0.0)),
+                "day_of_week": float(data.get("day_of_week", 0.0)),
+                "is_off_hours": data.get("is_off_hours", False),
+                "seconds_since_last_event_for_src_entity": data.get("seconds_since_last_event_for_src_entity"),
+                "authentication_burst_count": float(data.get("authentication_burst_count", 0.0)),
+                "failed_login_ratio": float(data.get("failed_login_ratio", 0.0)),
+                "successful_login_ratio": float(data.get("successful_login_ratio", 0.0)),
+                "mean_interarrival_time": float(data.get("mean_interarrival_time", 0.0)),
+                "login_frequency": float(data.get("login_frequency", 0.0)),
+                "beacon_interval_mean": float(data.get("beacon_interval_mean", 0.0)),
+                "beacon_interval_std": float(data.get("beacon_interval_std", 0.0)),
+                "time_since_last_same_user": data.get("time_since_last_same_user"),
+                "time_since_last_same_host": data.get("time_since_last_same_host"),
+                "time_since_last_lateral_move": data.get("time_since_last_lateral_move"),
+                "rapid_reauthentication": data.get("rapid_reauthentication", False),
+                "authentication_entropy": float(data.get("authentication_entropy", 0.0)),
+            }
 
-    event_type: str = Field(
-        description="Normalised event category from EventType enum. Passthrough."
-    )
+        # Map graph features
+        if "graph" not in data:
+            data["graph"] = {
+                "host_degree": float(data.get("host_degree", 0.0)),
+                "host_in_degree": float(data.get("host_in_degree", 0.0)),
+                "host_out_degree": float(data.get("host_out_degree", 0.0)),
+                "betweenness_centrality": float(data.get("betweenness_centrality", 0.0)),
+                "closeness_centrality": float(data.get("closeness_centrality", 0.0)),
+                "pagerank": float(data.get("pagerank", 0.0)),
+                "host_centrality_rank": float(data.get("host_centrality_rank", 0.0)),
+                "shared_neighbors": float(data.get("shared_neighbors", 0.0)),
+                "jaccard_similarity": float(data.get("jaccard_similarity", 0.0)),
+                "graph_distance": float(data.get("graph_distance", -1.0)),
+                "common_parent_hosts": float(data.get("common_parent_hosts", 0.0)),
+                "entity_revisit_count": float(data.get("entity_revisit_count", 0.0)),
+                "pivot_host_score": float(data.get("pivot_host_score", 0.0)),
+                "community_membership": float(data.get("community_membership", 0.0)),
+                "bridge_node_score": float(data.get("bridge_node_score", 0.0)),
+            }
 
-    # ------------------------------------------------------------------
-    # **LABEL PASSTHROUGH — READ THIS BEFORE TOUCHING THIS FIELD**
-    # ------------------------------------------------------------------
-    technique_label: str | None = Field(
-        default=None,
-        description=(
-            "**Ground-truth MITRE ATT&CK technique label. PASSTHROUGH ONLY.**\n\n"
-            "**WARNING: This field MUST NEVER be read by any feature computation "
-            "function. It is the target variable (y), not an input feature (X). "
-            "A feature function that reads technique_label to compute any other "
-            "field is a label-leakage bug — it will produce artificially perfect "
-            "precision/recall during evaluation and completely wrong results in "
-            "production. Treat this field as if it is write-once and sealed.**\n\n"
-            "WHY it is here at all: downstream evaluation code in Phase 3 needs "
-            "to join features with labels in a single row. Carrying the label "
-            "through as a passthrough is safer than a second join that could "
-            "introduce row-alignment bugs."
-        ),
-    )
+        # Map behaviour features
+        if "behaviour" not in data:
+            data["behaviour"] = {
+                "src_dst_pair_prior_count": data.get("src_dst_pair_prior_count", 0),
+                "src_dst_pair_is_novel": data.get("src_dst_pair_is_novel", True),
+                "dst_entity_fanout_for_src_entity": data.get("dst_entity_fanout_for_src_entity", 0),
+                "event_type_prior_count_for_src_entity": data.get("event_type_prior_count_for_src_entity", 0),
+                "lateral_speed": float(data.get("lateral_speed", 0.0)),
+                "privilege_escalation_depth": float(data.get("privilege_escalation_depth", 0.0)),
+                "credential_reuse_score": float(data.get("credential_reuse_score", 0.0)),
+                "admin_tool_usage_count": float(data.get("admin_tool_usage_count", 0.0)),
+                "service_creation_frequency": float(data.get("service_creation_frequency", 0.0)),
+                "process_injection_indicator": data.get("process_injection_indicator", False),
+                "remote_execution_count": float(data.get("remote_execution_count", 0.0)),
+                "credential_access_frequency": float(data.get("credential_access_frequency", 0.0)),
+                "unique_destination_count": float(data.get("unique_destination_count", 0.0)),
+                "unique_source_count": float(data.get("unique_source_count", 0.0)),
+                "session_overlap_score": float(data.get("session_overlap_score", 0.0)),
+                "host_hopping_rate": float(data.get("host_hopping_rate", 0.0)),
+                "command_diversity": float(data.get("command_diversity", 0.0)),
+                "living_off_the_land_score": float(data.get("living_off_the_land_score", 0.0)),
+                "recon_activity_score": float(data.get("recon_activity_score", 0.0)),
+            }
 
-    # ------------------------------------------------------------------
-    # Temporal features (pure functions of timestamp — no entity state)
-    # ------------------------------------------------------------------
-    hour_of_day: int = Field(
-        ge=0,
-        le=23,
-        description=(
-            "UTC hour of the event (0–23). "
-            "WHY: Attack patterns often show off-hours clustering. "
-            "Phase 3 models use this as a cyclical feature."
-        ),
-    )
+        # Map process features
+        if "process" not in data:
+            data["process"] = {
+                "process_prior_count_for_src_entity": data.get("process_prior_count_for_src_entity"),
+                "process_chain_depth": float(data.get("process_chain_depth", 0.0)),
+                "parent_process_depth": float(data.get("parent_process_depth", 0.0)),
+                "child_process_count": float(data.get("child_process_count", 0.0)),
+                "ancestry_entropy": float(data.get("ancestry_entropy", 0.0)),
+                "command_line_similarity": float(data.get("command_line_similarity", 0.0)),
+                "process_rarity": float(data.get("process_rarity", 0.0)),
+                "new_process_after_login": data.get("new_process_after_login", False),
+                "service_spawn_depth": float(data.get("service_spawn_depth", 0.0)),
+                "parent_child_consistency": float(data.get("parent_child_consistency", 1.0)),
+                "process_transition_probability": float(data.get("process_transition_probability", 1.0)),
+            }
 
-    day_of_week: int = Field(
-        ge=0,
-        le=6,
-        description=(
-            "Day of week (0=Monday … 6=Sunday), derived from UTC timestamp. "
-            "WHY: Lateral movement on weekends when staff are absent is a known "
-            "attacker pattern."
-        ),
-    )
+        # Remove flat keys to avoid extra="forbid" validation errors
+        flat_keys = [
+            "hour_of_day", "day_of_week", "is_off_hours", "seconds_since_last_event_for_src_entity",
+            "authentication_burst_count", "failed_login_ratio", "successful_login_ratio",
+            "mean_interarrival_time", "login_frequency", "beacon_interval_mean", "beacon_interval_std",
+            "time_since_last_same_user", "time_since_last_same_host", "time_since_last_lateral_move",
+            "rapid_reauthentication", "authentication_entropy",
+            
+            "host_degree", "host_in_degree", "host_out_degree", "betweenness_centrality",
+            "closeness_centrality", "pagerank", "host_centrality_rank", "shared_neighbors",
+            "jaccard_similarity", "graph_distance", "common_parent_hosts", "entity_revisit_count",
+            "pivot_host_score", "community_membership", "bridge_node_score",
+            
+            "src_dst_pair_prior_count", "src_dst_pair_is_novel", "dst_entity_fanout_for_src_entity",
+            "event_type_prior_count_for_src_entity", "lateral_speed", "privilege_escalation_depth",
+            "credential_reuse_score", "admin_tool_usage_count", "service_creation_frequency",
+            "process_injection_indicator", "remote_execution_count", "credential_access_frequency",
+            "unique_destination_count", "unique_source_count", "session_overlap_score",
+            "host_hopping_rate", "command_diversity", "living_off_the_land_score", "recon_activity_score",
+            
+            "process_prior_count_for_src_entity", "process_chain_depth", "parent_process_depth",
+            "child_process_count", "ancestry_entropy", "command_line_similarity", "process_rarity",
+            "new_process_after_login", "service_spawn_depth", "parent_child_consistency",
+            "process_transition_probability",
+        ]
+        for key in flat_keys:
+            data.pop(key, None)
 
-    is_off_hours: bool = Field(
-        description=(
-            "True if the event occurred outside the configured business-hours window. "
-            "The window is a config value (default 08:00–18:00 UTC), NOT a hardcoded "
-            "constant, because 'off hours' is environment-dependent. "
-            "WHY: Off-hours events from interactive accounts are high-signal anomalies."
-        )
-    )
-
-    seconds_since_last_event_for_src_entity: float | None = Field(
-        default=None,
-        description=(
-            "Seconds elapsed since the previous event for this src_entity, "
-            "computed over the causally-seen history. "
-            "None for the first-ever observed event for this entity — "
-            "this is expected and must not be imputed to zero (zero would imply "
-            "an instantaneous previous event, which is factually wrong). "
-            "WHY: Rapid inter-event timing from one account is a sign of "
-            "automated lateral-movement tooling."
-        ),
-    )
-
-    # ------------------------------------------------------------------
-    # Frequency / novelty features (from EntityProfileStore — causal)
-    # ------------------------------------------------------------------
-    src_dst_pair_prior_count: int = Field(
-        ge=0,
-        description=(
-            "Number of times this exact (src_entity, dst_entity) pair appeared "
-            "in the history BEFORE this event. "
-            "0 means this is the first time this pair has been observed. "
-            "WHY: Never-before-seen (src, dst) pairs are the primary novelty "
-            "signal for lateral-movement detection — an account connecting to a "
-            "host it has never touched is anomalous."
-        ),
-    )
-
-    src_dst_pair_is_novel: bool = Field(
-        description=(
-            "True if src_dst_pair_prior_count == 0. "
-            "Derived field, but kept explicit because detection rules prefer "
-            "boolean conditions over threshold comparisons on raw counts."
-        )
-    )
-
-    process_prior_count_for_src_entity: int | None = Field(
-        default=None,
-        ge=0,
-        description=(
-            "Number of times this process_name has been seen for this src_entity "
-            "BEFORE this event. "
-            "None when the source CanonicalEvent has no process_name. "
-            "WHY: Rare processes (psexec, mimikatz) seen for the first time on "
-            "an account are high-priority signals. This count enables rarity scoring "
-            "in Phase 3 without hardcoding process names."
-        ),
-    )
-
-    dst_entity_fanout_for_src_entity: int = Field(
-        ge=0,
-        description=(
-            "Count of DISTINCT destination entities that src_entity has reached "
-            "in the causal history BEFORE this event. "
-            "WHY: Rapid fan-out from a single account to many hosts is the "
-            "defining graph signature of lateral movement. This scalar exposes "
-            "that signal to Phase 3 before the graph is built in Phase 4."
-        ),
-    )
-
-    event_type_prior_count_for_src_entity: int = Field(
-        ge=0,
-        description=(
-            "Number of times this event_type has occurred for this src_entity "
-            "BEFORE this event. "
-            "WHY: An account that has never generated a kerberos_auth event "
-            "suddenly doing so is anomalous even if the account itself is known."
-        ),
-    )
+        return data
 
     # ------------------------------------------------------------------
-    # Serialisation helpers (same pattern as CanonicalEvent)
+    # Computed fields for backward compatibility / flat accesses
+    # ------------------------------------------------------------------
+
+    @computed_field
+    @property
+    def hour_of_day(self) -> int:
+        return int(round(self.temporal.hour_of_day))
+
+    @computed_field
+    @property
+    def day_of_week(self) -> int:
+        return int(round(self.temporal.day_of_week))
+
+    @computed_field
+    @property
+    def is_off_hours(self) -> bool:
+        return self.temporal.is_off_hours
+
+    @computed_field
+    @property
+    def seconds_since_last_event_for_src_entity(self) -> float | None:
+        return self.temporal.seconds_since_last_event_for_src_entity
+
+    @computed_field
+    @property
+    def src_dst_pair_prior_count(self) -> int:
+        return self.behaviour.src_dst_pair_prior_count
+
+    @computed_field
+    @property
+    def src_dst_pair_is_novel(self) -> bool:
+        return self.behaviour.src_dst_pair_is_novel
+
+    @computed_field
+    @property
+    def process_prior_count_for_src_entity(self) -> int | None:
+        return self.process.process_prior_count_for_src_entity
+
+    @computed_field
+    @property
+    def dst_entity_fanout_for_src_entity(self) -> int:
+        return self.behaviour.dst_entity_fanout_for_src_entity
+
+    @computed_field
+    @property
+    def event_type_prior_count_for_src_entity(self) -> int:
+        return self.behaviour.event_type_prior_count_for_src_entity
+
+    # ------------------------------------------------------------------
+    # Serialisation helpers
     # ------------------------------------------------------------------
     def to_jsonl_line(self) -> str:
         """Serialise to a single JSON line (no trailing newline)."""
@@ -213,25 +304,14 @@ class FeatureVector(BaseModel):
 
 
 class FeaturizeSummary(BaseModel):
-    """
-    Summary of a single featurize_file() run.
-
-    Mirrored after Phase 1's IngestSummary for CLI consistency.
-    """
-
+    """Summary of a single featurize_file() run."""
     model_config = ConfigDict(extra="forbid")
 
     input_path: str
     output_path: str
     total_events: int = 0
-    """Total CanonicalEvent records read from input."""
-
     labeled_events: int = 0
-    """Events with a non-null technique_label — Phase 3 training set size estimate."""
-
     events_with_process: int = 0
-    """Events that had a process_name — determines availability of process features."""
-
     processing_time_seconds: float = 0.0
 
     @property

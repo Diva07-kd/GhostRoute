@@ -6,9 +6,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
-import lightgbm as lgb
+try:
+    import lightgbm as lgb
+except (ImportError, OSError):
+    lgb = None
+
 import numpy as np
 import yaml
 from sklearn.ensemble import IsolationForest
@@ -75,88 +79,82 @@ class TestDetectionEngine:
         rule_engine.load_rules(rule_dir)
 
         # 2. Setup Isolation Forest Mock
-        # We need mock fitted models that we can query
         if_model_lanl = MagicMock(spec=IsolationForest)
-        # Mock score_samples to return 0.0 or -0.5
         if_model_lanl.score_samples.return_value = [-0.1]
-        # offset_ represents the anomaly threshold (default from fit)
         if_model_lanl.offset_ = -0.2
 
         if_models = {"lanl": if_model_lanl}
 
         # 3. Setup LightGBM Mock
-        # We mock LGBMClassifier predict and predict_proba for the SHAP wrapper
         lgb_model = MagicMock(spec=lgb.LGBMClassifier)
         lgb_model.predict.return_value = ["benign"]
         lgb_model.predict_proba.return_value = [[0.95, 0.05]]
-        lgb_model.classes_ = np.array(["benign", "T1021.002"])
+        lgb_model.classes_ = np.array(["benign", "malicious"])
 
-        # We must also mock the shap explainer output so predict_with_shap works
-        # shap.TreeExplainer internally inspects model structure, so we mock predict_with_shap
-        # directly in this integration test to verify the orchestrator's conditional logic.
-        engine = DetectionEngine(rule_engine, if_models, lgb_model)
+        engine = DetectionEngine(rule_engine, if_models, lightgbm_model=lgb_model)
 
-        # Let's mock predict_with_shap in the engine module context
-        from ghostroute.detection.schema import TechniquePrediction
+        from ghostroute.detection.schema import CampaignLinkPrediction
 
-        dummy_pred = TechniquePrediction(
+        dummy_pred = CampaignLinkPrediction(
             event_id="test-evt",
             predicted_class="benign",
-            predicted_probability=0.95,
+            predicted_probability=0.05,
             shap_top_features=[],
         )
-        import ghostroute.detection.engine as det_engine_mod
 
-        det_engine_mod.predict_with_shap = MagicMock(return_value=dummy_pred)
+        with patch("ghostroute.detection.engine.predict_with_shap", return_value=dummy_pred) as mock_predict_shap:
+            # ----------------------------------------------------
+            # Case A: Event is CLEAN (not anomalous, no rule match)
+            # ----------------------------------------------------
+            ev_clean, fv_clean = make_event_fv("clean-evt", process_name="clean.exe")
+            if_model_lanl.score_samples.return_value = [-0.1]
 
-        # ----------------------------------------------------
-        # Case A: Event is CLEAN (not anomalous, no rule match)
-        # ----------------------------------------------------
-        # Normal process, score_samples is -0.1 which is >= offset_ (-0.2) -> inlier
-        ev_clean, fv_clean = make_event_fv("clean-evt", process_name="clean.exe")
-        if_model_lanl.score_samples.return_value = [-0.1]
+            results_clean = list(engine.run([ev_clean], [fv_clean]))
+            assert len(results_clean) == 1
+            res_clean = results_clean[0]
 
-        results_clean = list(engine.run([ev_clean], [fv_clean]))
-        assert len(results_clean) == 1
-        res_clean = results_clean[0]
+            assert res_clean.is_flagged is False
+            assert len(res_clean.rule_matches) == 0
+            assert res_clean.anomaly_score.is_anomalous is False
+            assert res_clean.campaign_link_prediction is None
+            assert mock_predict_shap.call_count == 0
 
-        assert res_clean.is_flagged is False
-        assert len(res_clean.rule_matches) == 0
-        assert res_clean.anomaly_score.is_anomalous is False
-        # Classifier MUST NOT be invoked
-        assert res_clean.technique_prediction is None
-        assert det_engine_mod.predict_with_shap.call_count == 0
+            # ----------------------------------------------------
+            # Case B: Event matches RULE (flagged)
+            # ----------------------------------------------------
+            ev_rule, fv_rule = make_event_fv("rule-evt", process_name="psexec.exe")
+            if_model_lanl.score_samples.return_value = [-0.1]
 
-        # ----------------------------------------------------
-        # Case B: Event matches RULE (flagged)
-        # ----------------------------------------------------
-        ev_rule, fv_rule = make_event_fv("rule-evt", process_name="psexec.exe")
-        if_model_lanl.score_samples.return_value = [-0.1]  # normal score
+            # Setup predictor to return malicious for rule match
+            dummy_pred_mal = CampaignLinkPrediction(
+                event_id="rule-evt",
+                predicted_class="malicious",
+                predicted_probability=0.85,
+                shap_top_features=[],
+            )
+            mock_predict_shap.return_value = dummy_pred_mal
 
-        results_rule = list(engine.run([ev_rule], [fv_rule]))
-        assert len(results_rule) == 1
-        res_rule = results_rule[0]
+            results_rule = list(engine.run([ev_rule], [fv_rule]))
+            assert len(results_rule) == 1
+            res_rule = results_rule[0]
 
-        assert res_rule.is_flagged is True
-        assert len(res_rule.rule_matches) == 1
-        # Classifier MUST be invoked
-        assert res_rule.technique_prediction is not None
-        assert det_engine_mod.predict_with_shap.call_count == 1
-        det_engine_mod.predict_with_shap.reset_mock()
+            assert res_rule.is_flagged is True
+            assert len(res_rule.rule_matches) == 1
+            assert res_rule.campaign_link_prediction is not None
+            assert mock_predict_shap.call_count == 1
+            mock_predict_shap.reset_mock()
 
-        # ----------------------------------------------------
-        # Case C: Event is ANOMALOUS (flagged)
-        # ----------------------------------------------------
-        # Normal process, but score_samples is -0.3 which is < offset_ (-0.2) -> anomalous
-        ev_anom, fv_anom = make_event_fv("anom-evt", process_name="clean.exe")
-        if_model_lanl.score_samples.return_value = [-0.3]
+            # ----------------------------------------------------
+            # Case C: Event is ANOMALOUS (flagged)
+            # ----------------------------------------------------
+            ev_anom, fv_anom = make_event_fv("anom-evt", process_name="clean.exe")
+            if_model_lanl.score_samples.return_value = [-0.75]
 
-        results_anom = list(engine.run([ev_anom], [fv_anom]))
-        assert len(results_anom) == 1
-        res_anom = results_anom[0]
+            results_anom = list(engine.run([ev_anom], [fv_anom]))
+            assert len(results_anom) == 1
+            res_anom = results_anom[0]
 
-        assert res_anom.is_flagged is True
-        assert res_anom.anomaly_score.is_anomalous is True
-        # Classifier MUST be invoked
-        assert res_anom.technique_prediction is not None
-        assert det_engine_mod.predict_with_shap.call_count == 1
+            assert res_anom.is_flagged is True
+            assert res_anom.anomaly_score.is_anomalous is True
+            assert res_anom.campaign_link_prediction is not None
+            assert mock_predict_shap.call_count == 1

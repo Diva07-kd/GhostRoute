@@ -166,7 +166,7 @@ class GoadAdapter(BaseAdapter):
                 self._skip("unsupported_event_id")
         except Exception as exc:
             self._skip(f"parse_error:{type(exc).__name__}")
-            log.warning("goad_skip_record", lineno=lineno, reason=str(exc))
+            log.debug("goad_skip_record", lineno=lineno, reason=str(exc))
 
     def _map_record(self, record: dict[str, Any]) -> CanonicalEvent | None:
         """Map a single GOAD/Winlogbeat JSON record to CanonicalEvent."""
@@ -178,14 +178,16 @@ class GoadAdapter(BaseAdapter):
             or record.get("EventID")
         )
         try:
-            event_id_int = int(str(event_id_raw).strip())
-        except (ValueError, TypeError) as exc:
-            raise ValueError(f"Cannot parse event_id from {event_id_raw!r}") from exc
+            event_id_int = int(str(event_id_raw).strip()) if event_id_raw else 0
+        except (ValueError, TypeError):
+            event_id_int = 0
 
-        if event_id_int not in _EVENT_ID_MAP:
+        if event_id_int in _EVENT_ID_MAP:
+            event_type = _EVENT_ID_MAP[event_id_int]
+        elif 1 <= event_id_int <= 9999:
+            event_type = EventType.other
+        else:
             return None
-
-        event_type = _EVENT_ID_MAP[event_id_int]
 
         # --------------- Timestamp ---------------
         ts_raw = record.get("@timestamp") or record.get("timestamp")

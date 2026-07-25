@@ -66,7 +66,7 @@ function renderAnomalyHist(bins) {
       datasets: [{
         label: 'Events',
         data: bins.map(b => b.count),
-        backgroundColor: bins.map((b, i) => `hsla(${260 + i * 5},80%,65%,0.7)`),
+        backgroundColor: 'rgba(255, 90, 54, 0.7)',
         borderRadius: 3,
       }],
     },
@@ -86,10 +86,10 @@ function renderRiskHist(bins) {
         data: bins.map(b => b.count),
         backgroundColor: bins.map(b => {
           const v = b.bin_start;
-          if (v >= 85) return 'rgba(255,71,87,0.8)';
-          if (v >= 60) return 'rgba(255,107,122,0.7)';
-          if (v >= 30) return 'rgba(255,165,2,0.7)';
-          return 'rgba(30,144,255,0.7)';
+          if (v >= 85) return 'var(--accent-red)';
+          if (v >= 60) return 'rgba(255, 90, 54, 0.8)';
+          if (v >= 30) return 'var(--accent-amber)';
+          return 'var(--accent-blue)';
         }),
         borderRadius: 3,
       }],
@@ -108,7 +108,7 @@ function renderRuleChart(rules) {
       datasets: [{
         label: 'Matches',
         data: rules.map(r => r.count),
-        backgroundColor: 'rgba(0,255,136,0.65)',
+        backgroundColor: 'rgba(255, 90, 54, 0.7)',
         borderRadius: 4,
       }],
     },
@@ -138,8 +138,8 @@ function renderMetricsTimeline(bins) {
     data: {
       labels,
       datasets: [
-        { label: 'Total Events', data: bins.map(b => b.event_count), borderColor: '#1e90ff', backgroundColor: 'rgba(30,144,255,0.08)', fill: true, tension: 0.4, pointRadius: 2 },
-        { label: 'Flagged', data: bins.map(b => b.flagged_count), borderColor: '#ff4757', backgroundColor: 'rgba(255,71,87,0.06)', fill: true, tension: 0.4, pointRadius: 2 },
+        { label: 'Total Events', data: bins.map(b => b.event_count), borderColor: 'var(--accent-blue)', backgroundColor: 'rgba(46,134,222,0.03)', fill: true, tension: 0.4, pointRadius: 2 },
+        { label: 'Flagged', data: bins.map(b => b.flagged_count), borderColor: 'var(--accent-red)', backgroundColor: 'rgba(255,56,56,0.02)', fill: true, tension: 0.4, pointRadius: 2 },
       ],
     },
     options: metricsChartOpts('Hour (UTC)', 'Count'),
@@ -170,7 +170,7 @@ function renderHeatmap(data) {
             ${techniques.map(tech => {
               const count = lookup[`${entity}|${tech}`] || 0;
               const intensity = count / maxCount;
-              const bg = count ? `rgba(0,255,136,${0.08 + intensity * 0.55})` : 'transparent';
+              const bg = count ? `rgba(255,90,54,${0.08 + intensity * 0.55})` : 'transparent';
               return `<td style="padding:8px 10px;text-align:center;background:${bg};border:1px solid rgba(255,255,255,0.03);font-family:var(--font-mono);color:${count ? 'var(--text-primary)' : 'var(--text-muted)'}">${count || ''}</td>`;
             }).join('')}
           </tr>
@@ -184,12 +184,12 @@ function metricsChartOpts(xLabel = '', yLabel = '') {
   return {
     responsive: true, maintainAspectRatio: false,
     plugins: {
-      legend: { labels: { color: '#8892a4', font: { size: 11 } } },
-      tooltip: { backgroundColor: 'rgba(8,12,24,0.95)', titleColor: '#e8eaf0', bodyColor: '#8892a4', borderColor: 'rgba(0,255,136,0.3)', borderWidth: 1 },
+      legend: { labels: { color: 'var(--text-secondary)', font: { size: 11 } } },
+      tooltip: { backgroundColor: 'var(--bg-secondary)', titleColor: 'var(--text-primary)', bodyColor: 'var(--text-secondary)', borderColor: 'var(--border-accent)', borderWidth: 1 },
     },
     scales: {
-      x: { ticks: { color: '#4a5568', maxTicksLimit: 10, font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' }, title: { display: !!xLabel, text: xLabel, color: '#4a5568', font: { size: 10 } } },
-      y: { ticks: { color: '#4a5568', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' }, title: { display: !!yLabel, text: yLabel, color: '#4a5568', font: { size: 10 } } },
+      x: { ticks: { color: 'var(--text-muted)', maxTicksLimit: 10, font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' }, title: { display: !!xLabel, text: xLabel, color: 'var(--text-muted)', font: { size: 10 } } },
+      y: { ticks: { color: 'var(--text-muted)', font: { size: 10 } }, grid: { color: 'rgba(255,255,255,0.04)' }, title: { display: !!yLabel, text: yLabel, color: 'var(--text-muted)', font: { size: 10 } } },
     },
   };
 }

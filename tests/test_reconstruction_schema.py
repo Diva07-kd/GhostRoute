@@ -2,7 +2,7 @@
 Tests for Reconstruction schema and serialization
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -17,8 +17,8 @@ def test_path_hop_datetime_parsing():
         timestamp="2026-07-19T10:00:00+00:00",
         event_type="logon",
     )
-    assert hop.timestamp.tzinfo == timezone.utc
-    assert hop.timestamp == datetime(2026, 7, 19, 10, 0, 0, tzinfo=timezone.utc)
+    assert hop.timestamp.tzinfo == UTC
+    assert hop.timestamp == datetime(2026, 7, 19, 10, 0, 0, tzinfo=UTC)
 
 
 def test_attack_path_stable_id():
@@ -26,14 +26,14 @@ def test_attack_path_stable_id():
         event_id="evt-01",
         src_entity="alice",
         dst_entity="WORKSTATION1",
-        timestamp=datetime(2026, 7, 19, 10, 0, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 19, 10, 0, 0, tzinfo=UTC),
         event_type="logon",
     )
     h2 = PathHop(
         event_id="evt-02",
         src_entity="WORKSTATION1",
         dst_entity="WORKSTATION2",
-        timestamp=datetime(2026, 7, 19, 10, 5, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 19, 10, 5, 0, tzinfo=UTC),
         event_type="process_create",
     )
 

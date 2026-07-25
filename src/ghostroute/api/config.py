@@ -26,6 +26,22 @@ class Settings(BaseSettings):
     attack_paths_path: Path = Path("out/active_attack_paths.jsonl")
     canonical_path: Path = Path("out/active_canonical.jsonl")
 
+    def model_post_init(self, __context: any) -> None:
+        """Resolve fallbacks if default active_* files don't exist yet."""
+        fallbacks = [
+            ("evidence_path", "out/goad_evidence.jsonl"),
+            ("detections_path", "out/goad_detections.jsonl"),
+            ("graph_path", "out/goad_graph.json"),
+            ("attack_paths_path", "out/goad_attack_paths.jsonl"),
+            ("canonical_path", "out/goad_canonical.jsonl"),
+        ]
+        for attr, fb in fallbacks:
+            val = getattr(self, attr)
+            if not val.exists():
+                fb_path = Path(fb)
+                if fb_path.exists():
+                    setattr(self, attr, fb_path)
+
 
     # Model directory
     models_dir: Path = Path("models")

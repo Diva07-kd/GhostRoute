@@ -1,0 +1,10 @@
+# GhostRoute — Reputation Provider Risk Weights Configuration
+# Specifies weighted values used to compute canonical entity risk profiles.
+
+weights:
+  virustotal: 0.30
+  abuseipdb: 0.20
+  alienvault_otx: 0.20
+  cisa_kev: 0.20
+  urlhaus: 0.05
+  malwarebazaar: 0.05

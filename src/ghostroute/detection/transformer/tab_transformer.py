@@ -41,8 +41,6 @@ log = structlog.get_logger(__name__)
 
 # Feature matrix builder — reuse from autoencoder
 from ghostroute.detection.anomaly.autoencoder_model import (
-    PROCESS_PRIOR_COUNT_SENTINEL,
-    SECONDS_SINCE_LAST_SENTINEL,
     build_feature_matrix,
 )
 from ghostroute.features.feature_schema import FeatureVector
@@ -350,7 +348,7 @@ class TabTransformerEncoder:
         log.info("tab_transformer_saved", path=str(path))
 
     @classmethod
-    def load(cls, path: Path) -> "TabTransformerEncoder":
+    def load(cls, path: Path) -> TabTransformerEncoder:
         """Load a saved encoder from disk."""
         with open(path, "rb") as fh:
             encoder: TabTransformerEncoder = pickle.load(fh)

@@ -44,7 +44,6 @@ import json
 import sqlite3
 import uuid
 from contextlib import contextmanager
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -131,7 +130,7 @@ class FeatureStore:
     # Update from ingestion
     # ------------------------------------------------------------------
 
-    def update_from_event(self, event: "CanonicalEvent") -> None:
+    def update_from_event(self, event: CanonicalEvent) -> None:
         """
         Update entity profile stats from a CanonicalEvent.
         Call this for EVERY ingested event to build the behavioral baseline.
@@ -196,7 +195,7 @@ class FeatureStore:
                 )
 
     def update_from_detection(
-        self, event: "CanonicalEvent", result: "DetectionResult"
+        self, event: CanonicalEvent, result: DetectionResult
     ) -> None:
         """
         Update entity profile and alert history from a DetectionResult.

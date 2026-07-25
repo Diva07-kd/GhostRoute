@@ -65,12 +65,12 @@ def calculate_risk_score(
     agreement_rate = agreed_count / len(hops)
     agreement_term = agreement_rate * AGREEMENT_WEIGHT
 
-    # 3. Technique diversity term (count unique non-benign ML predictions)
-    techniques = {
-        h.ml_predicted_technique
-        for h in hops
-        if h.ml_predicted_technique and h.ml_predicted_technique != "benign"
-    }
+    # 3. Technique diversity term (count unique MITRE techniques from rules)
+    techniques = set()
+    for h in hops:
+        if h.rule_derived_technique:
+            techniques.add(h.rule_derived_technique)
+
     diversity_term = min(len(techniques), 3) * DIVERSITY_WEIGHT
 
     # 4. Length term

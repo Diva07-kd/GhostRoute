@@ -8,12 +8,13 @@ reconstructed AttackPaths and original DetectionResult logs.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+
+from typing import Literal
 
 from ghostroute.evidence.attack_context import enrich_techniques
 from ghostroute.evidence.narrative import generate_narrative
 from ghostroute.evidence.risk_scoring import calculate_risk_score
-from ghostroute.evidence.schema import EvidencePacket, HopEvidence
+from ghostroute.evidence.schema import EvidencePacket, HopEvidence, ObservedEvent, DetectionEvidence
 from ghostroute.evidence.shap_rejoin import (
     load_detection_results_by_event_id,
     lookup_shap_features,
@@ -65,7 +66,8 @@ def build_evidence_packets(
                 # Extrapolate detection context
                 rule_match_ids = hop.rule_match_ids
                 rule_derived_technique = None
-                ml_predicted_technique = hop.predicted_technique
+                campaign_link_probability = hop.campaign_link_probability
+                transition_confidence = hop.transition_confidence
 
                 if det is not None:
                     rule_match_ids = [rm.rule_id for rm in det.rule_matches]
@@ -73,26 +75,45 @@ def build_evidence_packets(
                         (rm.attack_technique for rm in det.rule_matches if rm.attack_technique),
                         None,
                     )
-                    if det.technique_prediction:
-                        ml_predicted_technique = det.technique_prediction.predicted_class
+                    if det.campaign_link_probability is not None:
+                        campaign_link_probability = det.campaign_link_probability
 
-                # Classify ML/signature agreement (Constraint 2)
-                if rule_match_ids:
-                    if (
-                        ml_predicted_technique == "benign"
-                        or ml_predicted_technique is None
-                    ):
-                        ml_agreement = "disagrees"
-                    else:
-                        if rule_derived_technique is not None:
-                            if rule_derived_technique.upper() == ml_predicted_technique.upper():
-                                ml_agreement = "agrees"
-                            else:
-                                ml_agreement = "disagrees"
-                        else:
-                            ml_agreement = "rule_only"
+                # Classify ML/signature agreement based on CCM
+                has_rule = bool(rule_match_ids)
+                has_ccm = campaign_link_probability is not None and campaign_link_probability >= 0.50
+
+                ml_agreement: Literal["agrees", "disagrees", "rule_only", "anomaly_only", "ml_only"]
+                if has_rule and has_ccm:
+                    ml_agreement = "agrees"
+                elif has_rule and campaign_link_probability is not None and campaign_link_probability < 0.50:
+                    ml_agreement = "disagrees"
+                elif has_rule:
+                    ml_agreement = "rule_only"
+                elif has_ccm:
+                    ml_agreement = "ml_only"
                 else:
                     ml_agreement = "anomaly_only"
+
+                # Sub-model creation for graph-first conceptual evidence separation
+                observed_event = ObservedEvent(
+                    event_id=event_id,
+                    src_entity=hop.src_entity,
+                    dst_entity=hop.dst_entity,
+                    timestamp=hop.timestamp,
+                    event_type=hop.event_type,
+                )
+
+                confidence_score = getattr(det, "confidence_score", None) if det is not None else None
+                detection_evidence = DetectionEvidence(
+                    rule_match_ids=rule_match_ids,
+                    rule_derived_technique=rule_derived_technique,
+                    campaign_link_probability=campaign_link_probability,
+                    transition_confidence=transition_confidence,
+                    anomaly_score=hop.anomaly_score,
+                    confidence_score=confidence_score,
+                    ml_agreement=ml_agreement,
+                    shap_top_features=shap_features,
+                )
 
                 hop_ev = HopEvidence(
                     event_id=event_id,
@@ -101,10 +122,13 @@ def build_evidence_packets(
                     timestamp=hop.timestamp,
                     rule_match_ids=rule_match_ids,
                     rule_derived_technique=rule_derived_technique,
-                    ml_predicted_technique=ml_predicted_technique,
+                    campaign_link_probability=campaign_link_probability,
+                    transition_confidence=transition_confidence,
                     ml_agreement=ml_agreement,
                     shap_top_features=shap_features,
                     anomaly_score=hop.anomaly_score,
+                    observed_event=observed_event,
+                    detection_evidence=detection_evidence,
                 )
                 hops_evidence.append(hop_ev)
 
@@ -116,14 +140,8 @@ def build_evidence_packets(
                 hops_evidence[-1].timestamp - hops_evidence[0].timestamp
             ).total_seconds()
 
-            # Compile observed techniques
-            observed_tids = list(
-                {
-                    h.ml_predicted_technique
-                    for h in hops_evidence
-                    if h.ml_predicted_technique and h.ml_predicted_technique != "benign"
-                }
-            )
+            # Compile observed techniques from rule derived techniques
+            observed_tids = []
             # Also add rule derived techniques if missing
             for h in hops_evidence:
                 if h.rule_derived_technique:
@@ -154,6 +172,9 @@ def build_evidence_packets(
                 entry_point=path.entry_point,
                 terminal_point=path.terminal_point,
                 time_span_seconds=time_span_seconds,
+                route_rank=getattr(path, "route_rank", None),
+                business_impact=getattr(path, "business_impact", None),
+                reason_for_ranking=getattr(path, "reason_for_ranking", None),
             )
             packets.append(packet)
 

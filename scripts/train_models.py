@@ -13,11 +13,10 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import joblib
-import numpy as np
 
 # Ensure src/ is in the python path to load ghostroute modules when run as a script
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
@@ -130,7 +129,7 @@ def main() -> None:
     print(f"Successfully paired {len(paired_data)} events with feature vectors.")
 
     # Extract distinct source datasets present in the inputs
-    dataset_sources = sorted(list({e.source_type for e, f in paired_data}))
+    dataset_sources = sorted({e.source_type for e, f in paired_data})
 
     # 1. Train Combined / Expanded Anomaly Scorer (Isolation Forest)
     print(f"\n--- Training Isolation Forest Model ({args.version_suffix}) ---")
@@ -167,19 +166,15 @@ def main() -> None:
             "random_state": 42,
             "n_estimators": 100,
         },
-        "trained_at": datetime.now(timezone.utc).isoformat(),
+        "trained_at": datetime.now(UTC).isoformat(),
     }
     with open(meta_path, "w", encoding="utf-8") as mf:
         json.dump(meta_data, mf, indent=2)
     print(f"[OK] Saved metadata sidecar to {meta_path}")
 
-    # 2. Train Combined / Expanded Technique Classifier (LightGBM)
-    print(f"\n--- Training Supervised Technique Classifier LightGBM ({args.version_suffix}) ---")
-    train_lgbm_raw, test_lgbm_raw = temporal_train_test_split(paired_data, train_ratio=args.train_ratio)
-
-    # Filter out GOAD source events for LightGBM training (GOAD has unlabelled events)
-    train_lgbm = [item for item in train_lgbm_raw if item[0].source_type != "goad"]
-    test_lgbm = [item for item in test_lgbm_raw if item[0].source_type != "goad"]
+    # 2. Train Combined / Expanded Transition Classifier (LightGBM)
+    print(f"\n--- Training Campaign Continuity Model LightGBM ({args.version_suffix}) ---")
+    train_lgbm, test_lgbm = temporal_train_test_split(paired_data, train_ratio=args.train_ratio)
 
     train_events, train_fvs = zip(*train_lgbm, strict=False)
     X_train_lgb, y_train_lgb = build_labeled_training_set(list(train_fvs), list(train_events))
@@ -202,14 +197,14 @@ def main() -> None:
         "dataset_sources": dataset_sources,
         "training_samples": len(train_lgbm),
         "total_samples": len(paired_data),
-        "feature_count": X_train_lgb.shape[1] if hasattr(X_train_lgb, "shape") else 8,
+        "feature_count": X_train_lgb.shape[1] if hasattr(X_train_lgb, "shape") else 20,
         "classes": [str(c) for c in getattr(lgb_model, "classes_", [])],
         "hyperparameters": {
             "class_weight": "balanced",
             "random_state": 42,
             "n_estimators": 100,
         },
-        "trained_at": datetime.now(timezone.utc).isoformat(),
+        "trained_at": datetime.now(UTC).isoformat(),
     }
     with open(lgb_meta_path, "w", encoding="utf-8") as mf:
         json.dump(lgb_meta_data, mf, indent=2)
@@ -219,14 +214,17 @@ def main() -> None:
     if test_lgbm:
         test_events, test_fvs = zip(*test_lgbm, strict=False)
         X_test_lgb, y_test_lgb = build_labeled_training_set(list(test_fvs), list(test_events))
-        eval_results = evaluate_classifier(lgb_model, X_test_lgb, y_test_lgb)
+        if X_test_lgb.shape[0] > 0:
+            eval_results = evaluate_classifier(lgb_model, X_test_lgb, y_test_lgb)
 
-        classes = eval_results["classes"]
-        report = eval_results["classification_report"]
+            eval_results["classes"]
+            report = eval_results["classification_report"]
 
-        print(f"\nLightGBM Classifier Evaluation Metrics ({args.version_suffix}):")
-        print("------------------------------------------------")
-        print(f"Accuracy: {report.get('accuracy', 0.0):.4f}")
+            print(f"\nLightGBM Classifier Evaluation Metrics ({args.version_suffix}):")
+            print("------------------------------------------------")
+            print(f"Accuracy: {report.get('accuracy', 0.0):.4f}")
+        else:
+            print("\n[Warning] No test pairs generated for evaluation.")
 
 
 if __name__ == "__main__":

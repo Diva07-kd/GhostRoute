@@ -36,7 +36,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-
 # ---------------------------------------------------------------------------
 # Alert levels
 # ---------------------------------------------------------------------------
@@ -124,15 +123,26 @@ _TECHNIQUE_TO_KILL_CHAIN: dict[str, str] = {
 }
 
 
-def infer_kill_chain(predicted_technique: str | None) -> str:
-    """Infer kill chain stage from MITRE ATT&CK technique ID."""
-    if not predicted_technique:
+def infer_kill_chain(predicted_technique: str | None, rule_techniques: list[str] | None = None) -> str:
+    """Infer kill chain stage from MITRE ATT&CK technique ID or matched rules."""
+    t_id = None
+    if predicted_technique and predicted_technique.startswith("T"):
+        t_id = predicted_technique
+    elif rule_techniques:
+        for rt in rule_techniques:
+            if rt and rt.startswith("T"):
+                t_id = rt
+                break
+
+    if not t_id:
+        if predicted_technique == "malicious":
+            return "Lateral Movement"
         return "Unknown"
     # Check exact match
-    if predicted_technique in _TECHNIQUE_TO_KILL_CHAIN:
-        return _TECHNIQUE_TO_KILL_CHAIN[predicted_technique]
+    if t_id in _TECHNIQUE_TO_KILL_CHAIN:
+        return _TECHNIQUE_TO_KILL_CHAIN[t_id]
     # Check prefix (e.g. T1059.001 → T1059)
-    prefix = predicted_technique[:5]
+    prefix = t_id[:5]
     return _TECHNIQUE_TO_KILL_CHAIN.get(prefix, "Unknown")
 
 
@@ -192,6 +202,7 @@ class ConfidenceEngine:
         ti_score: float = 0.0,
         ueba_score: float = 0.0,
         predicted_technique: str | None = None,
+        rule_techniques: list[str] | None = None,
     ) -> ConfidenceResult:
         """
         Compute the final confidence score from all detection signals.
@@ -206,6 +217,7 @@ class ConfidenceEngine:
         ti_score: float [0.0–1.0] — from ThreatIntelLookup
         ueba_score: float [0.0–1.0] — from UebaScorer
         predicted_technique: str | None — ATT&CK technique for kill chain stage inference
+        rule_techniques: list[str] | None — list of matched rule technique tags
 
         Returns
         -------
@@ -227,11 +239,15 @@ class ConfidenceEngine:
         score = sum(self.weights.get(k, 0.0) * v for k, v in signals.items())
         score = min(score, 1.0)
 
-        kill_chain = infer_kill_chain(predicted_technique)
+        # Apply Platt calibration to event-level confidence score
+        from ghostroute.confidence.calibration import ConfidenceCalibrator
+        calibrated_score = ConfidenceCalibrator.platt_scaling(score)
+
+        kill_chain = infer_kill_chain(predicted_technique, rule_techniques)
 
         result = ConfidenceResult(
             event_id=event_id,
-            score=score,
+            score=calibrated_score,
             signal_breakdown=signals,
             kill_chain_stage=kill_chain,
         )

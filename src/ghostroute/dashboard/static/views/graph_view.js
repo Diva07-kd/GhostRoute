@@ -110,7 +110,7 @@ function renderD3Graph(data, edgeFilter = 'all') {
     .attr('orient', 'auto').attr('markerWidth', 6).attr('markerHeight', 6)
     .append('path')
     .attr('d', 'M 0,-5 L 10,0 L 0,5')
-    .attr('fill', 'rgba(0,255,136,0.4)');
+    .attr('fill', 'rgba(255,90,54,0.4)');
 
   // Build sim
   const nodeMap = Object.fromEntries(nodes.map(n => [n.id, n]));
@@ -127,8 +127,8 @@ function renderD3Graph(data, edgeFilter = 'all') {
     .data(simEdges).enter().append('line')
     .attr('stroke', d => {
       if (!d.is_flagged) return 'rgba(255,255,255,0.07)';
-      const c = { agrees: '#00ff88', disagrees: '#ffa502', rule_only: '#1e90ff', anomaly_only: '#a55eea' };
-      return c[d.ml_agreement] || '#ff4757';
+      const c = { agrees: '#ff5a36', disagrees: '#ff9f43', rule_only: '#2e86de', anomaly_only: '#8395a7' };
+      return c[d.ml_agreement] || '#ff3838';
     })
     .attr('stroke-width', d => d.is_flagged ? 1.5 : 0.6)
     .attr('stroke-opacity', d => d.is_flagged ? 0.7 : 0.3)
@@ -136,7 +136,7 @@ function renderD3Graph(data, edgeFilter = 'all') {
     .attr('marker-end', d => d.is_flagged ? 'url(#arrowhead)' : 'none');
 
   // Nodes
-  const nodeTypeColor = { host: '#00ff88', user: '#1e90ff', unknown: '#a55eea' };
+  const nodeTypeColor = { host: '#ff5a36', user: '#2e86de', unknown: '#8395a7' };
 
   const node = zoomG.append('g').selectAll('g')
     .data(nodes).enter().append('g')
@@ -165,9 +165,9 @@ function renderD3Graph(data, edgeFilter = 'all') {
     .text(d => d.id.split('.')[0].slice(0, 10))
     .attr('text-anchor', 'middle')
     .attr('dy', 28)
-    .attr('fill', '#8892a4')
+    .attr('fill', 'var(--text-secondary)')
     .attr('font-size', '9px')
-    .attr('font-family', 'JetBrains Mono, monospace');
+    .attr('font-family', 'var(--font-mono)');
 
   // Tooltip
   const tt = document.getElementById('graph-tooltip');
@@ -175,10 +175,10 @@ function renderD3Graph(data, edgeFilter = 'all') {
     .on('mouseover', (ev, d) => {
       tt.style.opacity = '1';
       tt.innerHTML = `
-        <div style="color:#e8eaf0;font-weight:700;margin-bottom:4px">${d.id}</div>
-        <div style="color:#8892a4;font-size:11px">Type: ${d.node_type}</div>
-        <div style="color:#8892a4;font-size:11px">Out: ${d.out_degree} · In: ${d.in_degree}</div>
-        <div style="color:#4a5568;font-size:10px;margin-top:4px">First: ${d.first_seen.slice(0,16)}</div>
+        <div style="color:var(--text-primary);font-weight:700;margin-bottom:4px">${d.id}</div>
+        <div style="color:var(--text-secondary);font-size:11px">Type: ${d.node_type}</div>
+        <div style="color:var(--text-secondary);font-size:11px">Out: ${d.out_degree} · In: ${d.in_degree}</div>
+        <div style="color:var(--text-muted);font-size:10px;margin-top:4px">First: ${d.first_seen.slice(0,16)}</div>
       `;
     })
     .on('mousemove', ev => {

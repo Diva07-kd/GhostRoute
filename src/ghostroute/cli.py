@@ -19,10 +19,10 @@ from rich.console import Console
 from rich.table import Table
 
 from ghostroute.config import GhostRouteConfig, configure_logging
+from ghostroute.evidence.schema import EvidencePacket
 from ghostroute.features.feature_schema import FeaturizeSummary
 from ghostroute.pipeline.ingest import ADAPTER_REGISTRY, IngestSummary, ingest_file
 from ghostroute.reconstruction.schema import AttackPath
-from ghostroute.evidence.schema import EvidencePacket
 
 app = typer.Typer(
     name="ghostroute",
@@ -497,7 +497,7 @@ def detect(
             raise typer.Exit(code=2) from exc
 
     # 4. Run Detection
-    engine = DetectionEngine(rule_engine, if_models, lgbm_model)
+    engine = DetectionEngine(rule_engine, if_models, lightgbm_model=lgbm_model)
 
     try:
         results = list(engine.run(events, fvs))
@@ -516,7 +516,7 @@ def detect(
     matched_rules = sum(1 for r in results if r.rule_matches)
     anomalous = sum(1 for r in results if r.anomaly_score.is_anomalous)
     flagged = sum(1 for r in results if r.is_flagged)
-    classifier_invoked = sum(1 for r in results if r.technique_prediction is not None)
+    classifier_invoked = sum(1 for r in results if r.campaign_link_prediction is not None)
 
     _print_detect_summary(
         canonical_path=str(canonical.resolve()),
@@ -780,7 +780,6 @@ def reconstruct(
     """
     from ghostroute.graph.persistence import load_graph
     from ghostroute.reconstruction.reconstruct import reconstruct_attack_paths
-    from ghostroute.reconstruction.schema import AttackPath
 
     cfg = GhostRouteConfig(log_level=log_level, pretty_logs=pretty_logs)
     configure_logging(cfg)
@@ -868,6 +867,7 @@ def _print_evidence_summary(
 
 
 @app.command(name="evidence")
+@app.command(name="compile-evidence")
 def compile_evidence(
     paths: Annotated[
         Path,
@@ -966,10 +966,6 @@ def compile_evidence(
     )
 
 
-if __name__ == "__main__":
-    app()
-
-
 # ===========================================================================
 # serve command (Phase 7)
 # ===========================================================================
@@ -1023,7 +1019,7 @@ def serve(
     url = f"http://localhost:{port}"
     console.print(f"\n[bold cyan]GhostRoute[/bold cyan] — starting SOC Dashboard at [green]{url}[/green]")
     console.print(f"  [dim]API docs:[/dim] [cyan]{url}/docs[/cyan]")
-    console.print(f"  [dim]Press Ctrl+C to stop.[/dim]\n")
+    console.print("  [dim]Press Ctrl+C to stop.[/dim]\n")
 
     if open_browser:
         def _open():
@@ -1042,3 +1038,514 @@ def serve(
         reload=reload,
         log_level="warning",
     )
+
+
+# ===========================================================================
+# detection command group (Knowledge Pack 02)
+# ===========================================================================
+
+detection_app = typer.Typer(
+    name="detection",
+    help="Manage enterprise detection content rules (SigmaHQ, Elastic, Splunk, Sentinel, Atomic).",
+    no_args_is_help=True,
+)
+app.add_typer(detection_app)
+
+
+@detection_app.command(name="ingest")
+def detection_ingest(
+    all_repos: bool = typer.Option(False, "--all", help="Ingest all 5 official detection repositories."),
+    force: bool = typer.Option(False, "--force", help="Force download and rebuild database.")
+):
+    """
+    Download and parse rules from SigmaHQ, Elastic, Splunk, Sentinel, and Atomic Red Team.
+    """
+    from knowledge.detection.pack import EnterpriseDetectionContentPack
+    pack = EnterpriseDetectionContentPack()
+    pack.initialize()
+    
+    console.print("\n[bold cyan]GhostRoute[/bold cyan] — starting parallel rule ingestion ...")
+    try:
+        report = pack.ingest_production_content(force=force)
+        p_report = report["parse_report"]
+        
+        table = _make_table("Ingestion and Parsing Report")
+        table.add_column("Metric", style="cyan")
+        table.add_column("Value", style="white")
+        table.add_row("Total Files Evaluated", str(p_report["total_files_found"]))
+        table.add_row("Successfully Parsed", str(p_report["successfully_parsed"]))
+        table.add_row("Failed Parsing", str(p_report["failed_parsing"]))
+        table.add_row("Duplicates Resolved", str(report["duplicates_resolved_count"]))
+        table.add_row("Canonical Rules Registered", str(report["canonical_rules_registered"]))
+        console.print(table)
+        console.print("\n[bold green][OK][/bold green] Ingestion completed successfully.")
+    except Exception as exc:
+        console.print(f"\n[bold red]Ingestion failed:[/bold red] {exc}")
+        raise typer.Exit(code=2)
+
+
+@detection_app.command(name="update")
+def detection_update(force: bool = typer.Option(False, "--force", help="Force update rules database.")):
+    """Incremental update of repositories and SQLite database synchronization."""
+    from knowledge.detection.pack import EnterpriseDetectionContentPack
+    pack = EnterpriseDetectionContentPack()
+    pack.load()
+    console.print("\n[bold cyan]GhostRoute[/bold cyan] — checking for updates ...")
+    try:
+        report = pack.ingest_production_content(force=force)
+        console.print("[bold green][OK][/bold green] Rules database synchronized successfully.")
+    except Exception as exc:
+        console.print(f"\n[bold red]Update failed:[/bold red] {exc}")
+        raise typer.Exit(code=2)
+
+
+@detection_app.command(name="stats")
+def detection_stats():
+    """Display rules count, provider, severity, platform and telemetry distributions."""
+    from knowledge.detection.pack import EnterpriseDetectionContentPack
+    pack = EnterpriseDetectionContentPack()
+    pack.load()
+    stats = pack.get_statistics()
+    bundle = pack.registry.get_bundle()
+    analytics = pack.analytics_compiler.calculate_analytics(bundle) if bundle else {}
+    
+    table = _make_table("Detection Rules Statistics")
+    table.add_column("Metric", style="cyan")
+    table.add_column("Value", style="white")
+    table.add_row("Total Rules", str(stats.get("total_rules", 0)))
+    table.add_row("Average Rule Quality", f"{analytics.get('average_rule_quality_score', 0.0)}")
+    table.add_row("Detection Maturity Level", analytics.get('detection_maturity_level', 'Low'))
+    console.print(table)
+    
+    p_table = _make_table("Provider Distribution")
+    p_table.add_column("Provider", style="cyan")
+    p_table.add_column("Rule Count", style="white")
+    for prov, count in stats.get("provider_counts", {}).items():
+        p_table.add_row(prov, str(count))
+    console.print(p_table)
+
+    pl_table = _make_table("Platform Distribution")
+    pl_table.add_column("Platform", style="cyan")
+    pl_table.add_column("Rule Count", style="white")
+    for plat, count in analytics.get("platform_distribution", {}).items():
+        pl_table.add_row(plat, str(count))
+    console.print(pl_table)
+
+
+@detection_app.command(name="verify")
+def detection_verify():
+    """Verify rule integrity and check for broken mappings or duplicates."""
+    from knowledge.detection.pack import EnterpriseDetectionContentPack
+    pack = EnterpriseDetectionContentPack()
+    pack.load()
+    errors = pack.validate_contents()
+    if errors:
+        console.print(f"[bold red]Integrity Audits Failed ({len(errors)} errors):[/bold red]")
+        for err in errors:
+            console.print(f"  [red]•[/red] {err}")
+    else:
+        console.print("[bold green][OK][/bold green] All integrity audits passed successfully with 0 errors.")
+
+
+@detection_app.command(name="benchmark")
+def detection_benchmark():
+    """Run performance profiling benchmarks."""
+    import os
+    from knowledge.detection.pack import EnterpriseDetectionContentPack
+    pack = EnterpriseDetectionContentPack()
+    pack.load()
+    from knowledge.detection.benchmark import DetectionPerformanceBenchmark
+    benchmark = DetectionPerformanceBenchmark()
+    res = benchmark.run_benchmarks(["WinRM", "mimikatz", "powershell"])
+    
+    table = _make_table("Detection Engine Benchmark Results")
+    table.add_column("Metric", style="cyan")
+    table.add_column("Value", style="white")
+    table.add_row("Ingestion/Normalization time", f"{res.get('ingestion_and_normalization_time_seconds', 0.0):.4f} s")
+    table.add_row("Throughput", f"{res.get('ingestion_throughput_rules_per_second', 0.0):.2f} rules/sec")
+    table.add_row("Registry Indexing time", f"{res.get('indexing_time_seconds', 0.0):.4f} s")
+    table.add_row("Average Search Latency", f"{res.get('average_search_latency_ms', 0.0):.4f} ms")
+    table.add_row("Estimated Memory Size", f"{res.get('estimated_memory_size_kb', 0.0):.2f} KB")
+    
+    db_path = pack.registry.db_path
+    if os.path.exists(db_path):
+        db_size_mb = os.path.getsize(db_path) / (1024.0 * 1024.0)
+        table.add_row("SQLite DB Size", f"{db_size_mb:.2f} MB")
+    
+    console.print(table)
+
+
+@detection_app.command(name="search")
+def detection_search(query: str):
+    """Run case-insensitive search queries across rules."""
+    from knowledge.detection.pack import EnterpriseDetectionContentPack
+    pack = EnterpriseDetectionContentPack()
+    pack.load()
+    results = pack.search_engine.search(query)
+    
+    table = _make_table(f"Search Results for: {query}")
+    table.add_column("Rule ID", style="dim")
+    table.add_column("Title", style="cyan")
+    table.add_column("Provider", style="green")
+    table.add_column("Severity", style="yellow")
+    
+    for r in results[:20]:
+        table.add_row(r.id, r.title, r.provider, r.severity)
+    console.print(table)
+    console.print(f"Showing {min(len(results), 20)} of {len(results)} matches.")
+
+
+@detection_app.command(name="provider")
+def detection_provider(name: str):
+    """Show rule counts and lists for a specific provider."""
+    from knowledge.detection.pack import EnterpriseDetectionContentPack
+    pack = EnterpriseDetectionContentPack()
+    pack.load()
+    rules = pack.query_service.get_rules_by_provider(name)
+    
+    table = _make_table(f"Rules for Provider: {name}")
+    table.add_column("Rule ID", style="dim")
+    table.add_column("Title", style="cyan")
+    table.add_column("Severity", style="yellow")
+    
+    for r in rules[:20]:
+        table.add_row(r.id, r.title, r.severity)
+    console.print(table)
+    console.print(f"Showing {min(len(rules), 20)} of {len(rules)} rules.")
+
+
+# ===========================================================================
+# telemetry command group (Track 3)
+# ===========================================================================
+
+telemetry_app = typer.Typer(
+    name="telemetry",
+    help="Manage enterprise security telemetry sources and research datasets.",
+    no_args_is_help=True,
+)
+app.add_typer(telemetry_app)
+
+
+@telemetry_app.command(name="ingest")
+def telemetry_ingest(
+    source: Annotated[
+        Path,
+        typer.Option("--source", "-s", help="Path to the raw telemetry log file to ingest.", show_default=False),
+    ],
+    source_type: Annotated[
+        str,
+        typer.Option("--source-type", "-t", help="Type of telemetry source (e.g. windows, linux, network, cloud, container, dataset).", show_default=False),
+    ],
+    output: Annotated[
+        Path,
+        typer.Option("--output", "-o", help="Path to write the normalized JSONL events.", show_default=False),
+    ],
+):
+    """Ingest and normalize raw log files into CanonicalEvent JSONL."""
+    try:
+        summary = ingest_file(source, source_type, output)
+        _print_ingest_summary(summary)
+    except Exception as exc:
+        console.print(f"\n[bold red]Ingestion failed:[/bold red] {exc}")
+        raise typer.Exit(code=1)
+
+
+@telemetry_app.command(name="validate")
+def telemetry_validate(
+    input_path: Annotated[
+        Path,
+        typer.Option("--input", "-i", help="Path to the canonical JSONL log file to validate.", show_default=False),
+    ],
+):
+    """Validate normalized CanonicalEvent records for schema correctness."""
+    if not input_path.exists():
+        console.print(f"[bold red]File not found:[/bold red] {input_path}")
+        raise typer.Exit(code=1)
+        
+    console.print(f"\n[bold cyan]GhostRoute[/bold cyan] — validating {input_path.name} ...")
+    valid_count = 0
+    invalid_count = 0
+    errors = []
+    
+    with open(input_path, encoding="utf-8") as fh:
+        for lineno, line in enumerate(fh, start=1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                CanonicalEvent.from_jsonl_line(line)
+                valid_count += 1
+            except Exception as e:
+                invalid_count += 1
+                errors.append(f"Line {lineno}: {e}")
+                
+    table = _make_table("Telemetry Validation Summary")
+    table.add_column("Metric", style="cyan")
+    table.add_column("Value", style="white")
+    table.add_row("Valid Records", f"[green]{valid_count}[/green]")
+    table.add_row("Malformed Records", f"[red]{invalid_count}[/red]")
+    table.add_row("Status", "[green]PASSED[/green]" if invalid_count == 0 else "[red]FAILED[/red]")
+    
+    console.print(table)
+    if errors:
+        console.print("\n[bold red]Validation Errors (first 5):[/bold red]")
+        for err in errors[:5]:
+            console.print(f"  {err}")
+
+
+@telemetry_app.command(name="benchmark")
+def telemetry_benchmark(
+    source: Annotated[
+        Path,
+        typer.Option("--source", "-s", help="Path to the log file to profile.", show_default=False),
+    ],
+    source_type: Annotated[
+        str,
+        typer.Option("--source-type", "-t", help="Type of telemetry source.", show_default=False),
+    ],
+):
+    """Profile parsing throughput and memory usage of an adapter."""
+    import time
+    import sys
+    
+    if not source.exists():
+        console.print(f"[bold red]File not found:[/bold red] {source}")
+        raise typer.Exit(code=1)
+        
+    if source_type not in ADAPTER_REGISTRY:
+        console.print(f"[bold red]Unknown source_type:[/bold red] {source_type}")
+        raise typer.Exit(code=1)
+        
+    console.print(f"\n[bold cyan]GhostRoute[/bold cyan] — profiling adapter for [green]{source_type}[/green] ...")
+    
+    adapter_cls = ADAPTER_REGISTRY[source_type]
+    adapter = adapter_cls()
+    
+    t0 = time.perf_counter()
+    events = list(adapter.parse(source))
+    t1 = time.perf_counter()
+    
+    duration = t1 - t0
+    count = len(events)
+    throughput = count / max(duration, 0.0001)
+    
+    total_size = sum(sys.getsizeof(e) for e in events)
+    
+    table = _make_table("Telemetry Benchmark Profiles")
+    table.add_column("Metric", style="cyan")
+    table.add_column("Value", style="white")
+    table.add_row("Total Records Parsed", str(count))
+    table.add_row("Processing Duration", f"{duration:.4f} s")
+    table.add_row("Parsing Throughput", f"{throughput:.2f} eps")
+    table.add_row("Estimated Memory Size", f"{total_size / 1024.0:.2f} KB")
+    
+    console.print(table)
+
+
+@telemetry_app.command(name="stats")
+def telemetry_stats(
+    input_path: Annotated[
+        Path,
+        typer.Option("--input", "-i", help="Path to the canonical JSONL log file to analyze.", show_default=False),
+    ],
+):
+    """Compile telemetry statistics and event type distributions."""
+    if not input_path.exists():
+        console.print(f"[bold red]File not found:[/bold red] {input_path}")
+        raise typer.Exit(code=1)
+        
+    console.print(f"\n[bold cyan]GhostRoute[/bold cyan] — compiling stats for {input_path.name} ...")
+    
+    event_counts = {}
+    total_records = 0
+    
+    with open(input_path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                e = CanonicalEvent.from_jsonl_line(line)
+                category = e.event_type.value
+                event_counts[category] = event_counts.get(category, 0) + 1
+                total_records += 1
+            except Exception:
+                pass
+                
+    table = _make_table("Telemetry Category Distribution")
+    table.add_column("Category", style="cyan")
+    table.add_column("Count", style="white", justify="right")
+    for cat, cnt in sorted(event_counts.items(), key=lambda x: -x[1]):
+        table.add_row(cat, str(cnt))
+    table.add_row("", "")
+    table.add_row("[bold]Total Records[/bold]", f"[bold green]{total_records}[/bold green]")
+    
+    console.print(table)
+
+
+@telemetry_app.command(name="providers")
+def telemetry_providers():
+    """List registered telemetry adapters and their mapping schemas."""
+    table = _make_table("Registered Telemetry Providers")
+    table.add_column("Provider Name", style="cyan")
+    table.add_column("Adapter Class", style="white")
+    
+    for name, adapter_cls in sorted(ADAPTER_REGISTRY.items()):
+        table.add_row(name, adapter_cls.__name__)
+        
+    console.print(table)
+
+
+@telemetry_app.command(name="datasets")
+def telemetry_datasets():
+    """List supported research datasets and check local sample availability."""
+    datasets = {
+        "Mordor": "tests/fixtures/sample_mordor.json",
+        "GOAD": "tests/fixtures/sample_goad.json",
+        "OTRF": "Not available locally (remote download)",
+        "DetectionLab": "Not available locally",
+        "Atomic Red Team": "Not available locally",
+        "CALDERA": "Not available locally",
+        "PurpleSharp": "Not available locally",
+        "HELK": "Not available locally"
+    }
+    
+    table = _make_table("Supported Research Datasets")
+    table.add_column("Dataset", style="cyan")
+    table.add_column("Sample Path / Status", style="white")
+    
+    for ds, status in sorted(datasets.items()):
+        if status.startswith("tests/") and Path(status).exists():
+            table.add_row(ds, f"[green]AVAILABLE[/green] ({status})")
+        else:
+            table.add_row(ds, f"[dim]{status}[/dim]")
+            
+    console.print(table)
+
+
+# ===========================================================================
+# threat command group (Track 4)
+# ===========================================================================
+
+threat_app = typer.Typer(
+    name="threat",
+    help="Manage Cyber Threat Intelligence (CTI) feeds, IOC lookups, and attributions.",
+    no_args_is_help=True,
+)
+app.add_typer(threat_app)
+
+
+@threat_app.command(name="update")
+def threat_update():
+    """Download latest threat intelligence feeds and update the local database."""
+    from threat_intelligence.pack import ThreatIntelKnowledgePack
+    console.print("\n[bold cyan]GhostRoute[/bold cyan] — updating threat intelligence feeds ...")
+    pack = ThreatIntelKnowledgePack()
+    pack.initialize()
+    pack.load()
+    console.print("[bold green]Success:[/bold green] Ingested seed feeds, synchronized threat actors, campaigns, and malware families.")
+
+
+@threat_app.command(name="stats")
+def threat_stats():
+    """Display summary metrics of local ThreatKnowledgeBase."""
+    from threat_intelligence.threat_db import ThreatKnowledgeBase
+    kb = ThreatKnowledgeBase()
+    stats = kb.get_stats()
+    
+    table = _make_table("Threat Intelligence Database Summary")
+    table.add_column("Category", style="cyan")
+    table.add_column("Count", style="white", justify="right")
+    for cat, val in stats.items():
+        table.add_row(cat, str(val))
+    console.print(table)
+
+
+@threat_app.command(name="search")
+def threat_search(
+    query: Annotated[str, typer.Argument(help="String pattern to search in actors, malware, campaigns.")]
+):
+    """Search for threat actors, malware families, and campaigns."""
+    from threat_intelligence.threat_db import ThreatKnowledgeBase
+    kb = ThreatKnowledgeBase()
+    
+    actors = kb.search_actors(query)
+    malware = kb.search_malware(query)
+    campaigns = kb.search_campaigns(query)
+    
+    table = _make_table(f"CTI FTS Matches for: '{query}'")
+    table.add_column("Entity Type", style="cyan")
+    table.add_column("Name", style="white")
+    table.add_column("Aliases / Description", style="dim")
+    
+    for a in actors:
+        table.add_row("Threat Actor", a.name, ", ".join(a.aliases))
+    for m in malware:
+        table.add_row("Malware Family", m.name, ", ".join(m.aliases))
+    for c in campaigns:
+        table.add_row("Campaign", c.name, ", ".join(c.aliases))
+        
+    console.print(table)
+
+
+@threat_app.command(name="lookup")
+def threat_lookup(
+    ioc: Annotated[str, typer.Argument(help="Observable value to lookup (IP, domain, hash, CVE).")]
+):
+    """Perform a CTI lookup to resolve reputation, risk rating, and attributions."""
+    from threat_intelligence.threat_db import ThreatKnowledgeBase
+    from threat_intelligence.correlation_engine import ThreatCorrelator
+    
+    kb = ThreatKnowledgeBase()
+    correlator = ThreatCorrelator(kb)
+    bundle = correlator.correlate_event([ioc])
+    
+    table = _make_table(f"CTI Lookup: {ioc}")
+    table.add_column("Field", style="cyan")
+    table.add_column("Value", style="white")
+    table.add_row("Composite Score", f"{bundle.risk_score:.1f}/100.0")
+    table.add_row("Overall Risk", f"[bold red]{bundle.overall_risk}[/bold red]" if bundle.overall_risk in ("Critical", "High") else bundle.overall_risk)
+    table.add_row("Indicators Matched", str(len(bundle.indicators)))
+    table.add_row("Attributed Actors", ", ".join([a.name for a in bundle.actors]) or "None")
+    table.add_row("Attributed Malware", ", ".join([m.name for m in bundle.malware]) or "None")
+    table.add_row("Attributed Campaigns", ", ".join([c.name for c in bundle.campaigns]) or "None")
+    table.add_row("Associated CVEs", ", ".join([c["cve_id"] for c in bundle.cves]) or "None")
+    
+    console.print(table)
+
+
+@threat_app.command(name="providers")
+def threat_providers():
+    """List loaded threat intelligence providers."""
+    from threat_intelligence.pack import ThreatIntelKnowledgePack
+    pack = ThreatIntelKnowledgePack()
+    
+    table = _make_table("Loaded Threat Intelligence Providers")
+    table.add_column("Provider Name", style="cyan")
+    table.add_column("Supported Types / Focus", style="white")
+    
+    for prov in pack.registry.list_providers():
+        table.add_row(prov.name, "IP, Hash, Domain, URL, CVE, CAPEC")
+        
+    console.print(table)
+
+
+@threat_app.command(name="verify")
+def threat_verify():
+    """Verify integrity of ThreatKnowledgeBase database and config files."""
+    from threat_intelligence.threat_db import ThreatKnowledgeBase
+    kb = ThreatKnowledgeBase()
+    try:
+        stats = kb.get_stats()
+        console.print(f"\n[green]Integrity verified successfully.[/green]")
+        console.print(f"Database contains {stats['indicators']} indicators, {stats['threat_actors']} threat actors, and {stats['relationships']} relationships.")
+    except Exception as exc:
+        console.print(f"[bold red]Integrity check failed:[/bold red] {exc}")
+        raise typer.Exit(code=1)
+
+
+if __name__ == "__main__":
+    app()
+
+
+

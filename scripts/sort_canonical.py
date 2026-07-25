@@ -1,7 +1,8 @@
 import json
-import sys
 from pathlib import Path
+
 from dateutil.parser import parse as parse_date
+
 
 def sort_jsonl_files(input_paths: list[Path], output_path: Path):
     print(f"Reading from: {[p.name for p in input_paths]}")
@@ -15,11 +16,11 @@ def sort_jsonl_files(input_paths: list[Path], output_path: Path):
                         records.append(record)
                     except json.JSONDecodeError:
                         continue
-    
+
     print(f"Loaded {len(records):,} records. Sorting by timestamp...")
     # Sort chronologically
     records.sort(key=lambda x: parse_date(x["timestamp"]))
-    
+
     print(f"Writing sorted records to {output_path}...")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w", encoding="utf-8") as f:

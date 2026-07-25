@@ -9,14 +9,14 @@ Generates representative CanonicalEvent samples representing:
 """
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 OUT_DIR = Path("datasets/enterprise_samples")
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 OUT_FILE = OUT_DIR / "canonical.jsonl"
 
-base_time = datetime(2026, 7, 15, 8, 0, 0, tzinfo=timezone.utc)
+base_time = datetime(2026, 7, 15, 8, 0, 0, tzinfo=UTC)
 
 sources = [
     ("atomic_red_team", "Atomic Red Team Simulation"),

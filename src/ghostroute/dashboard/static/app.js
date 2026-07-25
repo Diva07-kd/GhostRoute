@@ -20,7 +20,7 @@ const API = {
 window.showToast = function(message, type = 'info') {
   const container = document.getElementById('toast-container');
   const icons = { success: '✓', error: '✕', info: 'ℹ' };
-  const colors = { success: '#00ff88', error: '#ff4757', info: '#1e90ff' };
+  const colors = { success: 'var(--accent-green)', error: 'var(--accent-red)', info: 'var(--accent-blue)' };
   const toast = document.createElement('div');
   toast.className = `toast ${type}`;
   toast.innerHTML = `<span style="color:${colors[type]};font-weight:700">${icons[type]}</span> ${message}`;
@@ -54,6 +54,9 @@ const VIEWS = {
   graph:    { render: () => renderGraph(document.getElementById('view-graph')), label: 'Entity Graph' },
   evidence: { render: () => renderEvidence(document.getElementById('view-evidence')), label: 'Evidence' },
   metrics:  { render: () => renderMetrics(document.getElementById('view-metrics')), label: 'Metrics' },
+  mitre:    { render: () => renderMitreView(), label: 'MITRE ATT&CK Matrix' },
+  vectors:  { render: () => renderVectorsView(), label: 'Vector DB Search' },
+  soar:     { render: () => renderSoarView(), label: 'SOAR Active Defense' },
   ingest:   { render: () => renderIngest(document.getElementById('view-ingest')), label: 'Ingest Logs' },
 };
 
@@ -112,18 +115,22 @@ window.refreshData = function() {
 /* ── Health Check ───────────────────────────────────────────── */
 async function checkHealth() {
   const dot = document.getElementById('status-dot');
+  const ping = document.getElementById('status-dot-ping');
   const text = document.getElementById('status-text');
   try {
     const h = await API.get('/health');
     if (h.status === 'healthy') {
       dot.className = 'status-dot healthy';
+      if (ping) ping.className = 'status-dot-ping healthy';
       text.textContent = 'API Online';
     } else {
       dot.className = 'status-dot degraded';
+      if (ping) ping.className = 'status-dot-ping degraded';
       text.textContent = 'API Degraded';
     }
   } catch {
     dot.className = 'status-dot error';
+    if (ping) ping.className = 'status-dot-ping error';
     text.textContent = 'API Offline';
   }
 }

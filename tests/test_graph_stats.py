@@ -2,7 +2,7 @@
 Tests for Graph Structural Statistics & Cross-Phase Fanout Consistency
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from ghostroute.features.entity_profile import EntityProfileStore
 from ghostroute.features.frequency_features import build_frequency_features
@@ -14,7 +14,7 @@ from ghostroute.schema.canonical_event import CanonicalEvent, EventType
 def test_graph_summary_counts():
     e1 = CanonicalEvent(
         event_id="e1",
-        timestamp=datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 1, 10, 0, 0, tzinfo=UTC),
         source_type="goad",
         src_entity="A",
         dst_entity="B",
@@ -22,7 +22,7 @@ def test_graph_summary_counts():
     )
     e2 = CanonicalEvent(
         event_id="e2",
-        timestamp=datetime(2026, 7, 1, 10, 5, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 1, 10, 5, 0, tzinfo=UTC),
         source_type="goad",
         src_entity="A",
         dst_entity="C",
@@ -42,7 +42,7 @@ def test_graph_summary_counts():
 def test_top_n_fanout():
     e1 = CanonicalEvent(
         event_id="e1",
-        timestamp=datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 1, 10, 0, 0, tzinfo=UTC),
         source_type="goad",
         src_entity="HIGH_FANOUT",
         dst_entity="HOST1",
@@ -50,7 +50,7 @@ def test_top_n_fanout():
     )
     e2 = CanonicalEvent(
         event_id="e2",
-        timestamp=datetime(2026, 7, 1, 10, 1, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 1, 10, 1, 0, tzinfo=UTC),
         source_type="goad",
         src_entity="HIGH_FANOUT",
         dst_entity="HOST2",
@@ -58,7 +58,7 @@ def test_top_n_fanout():
     )
     e3 = CanonicalEvent(
         event_id="e3",
-        timestamp=datetime(2026, 7, 1, 10, 2, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 7, 1, 10, 2, 0, tzinfo=UTC),
         source_type="goad",
         src_entity="LOW_FANOUT",
         dst_entity="HOST1",
@@ -83,7 +83,7 @@ def test_fanout_consistency_with_phase2_feature_engineering():
     events = [
         CanonicalEvent(
             event_id="e1",
-            timestamp=datetime(2026, 7, 1, 10, 0, 0, tzinfo=timezone.utc),
+            timestamp=datetime(2026, 7, 1, 10, 0, 0, tzinfo=UTC),
             source_type="goad",
             src_entity="actor1",
             dst_entity="hostA",
@@ -91,7 +91,7 @@ def test_fanout_consistency_with_phase2_feature_engineering():
         ),
         CanonicalEvent(
             event_id="e2",
-            timestamp=datetime(2026, 7, 1, 10, 10, 0, tzinfo=timezone.utc),
+            timestamp=datetime(2026, 7, 1, 10, 10, 0, tzinfo=UTC),
             source_type="goad",
             src_entity="actor1",
             dst_entity="hostB",
@@ -99,7 +99,7 @@ def test_fanout_consistency_with_phase2_feature_engineering():
         ),
         CanonicalEvent(
             event_id="e3",
-            timestamp=datetime(2026, 7, 1, 10, 20, 0, tzinfo=timezone.utc),
+            timestamp=datetime(2026, 7, 1, 10, 20, 0, tzinfo=UTC),
             source_type="goad",
             src_entity="actor1",
             dst_entity="hostA",
@@ -107,7 +107,7 @@ def test_fanout_consistency_with_phase2_feature_engineering():
         ),
         CanonicalEvent(
             event_id="e4",
-            timestamp=datetime(2026, 7, 1, 10, 30, 0, tzinfo=timezone.utc),
+            timestamp=datetime(2026, 7, 1, 10, 30, 0, tzinfo=UTC),
             source_type="goad",
             src_entity="actor1",
             dst_entity="hostC",

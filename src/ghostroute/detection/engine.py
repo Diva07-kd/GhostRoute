@@ -22,13 +22,14 @@ Produces a unified DetectionResult per event with:
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from collections import defaultdict
+from collections.abc import Iterator
 from typing import TYPE_CHECKING
 
 import structlog
 
 from ghostroute.detection.anomaly.isolation_forest_model import score_events as if_score_events
+from ghostroute.detection.classifier.lightgbm_model import predict_with_shap
 from ghostroute.detection.confidence_engine import ConfidenceEngine
 from ghostroute.detection.schema import AnomalyScore, DetectionResult
 
@@ -37,7 +38,6 @@ if TYPE_CHECKING:
     from sklearn.ensemble import IsolationForest
 
     from ghostroute.detection.anomaly.autoencoder_model import AutoEncoderAnomalyModel
-    from ghostroute.detection.classifier.lightgbm_model import predict_with_shap
     from ghostroute.detection.rules.rule_engine import RuleEngine
     from ghostroute.detection.threat_intel.ioc_lookup import ThreatIntelLookup
     from ghostroute.detection.ueba.ueba_scorer import UebaScorer
@@ -65,12 +65,12 @@ class DetectionEngine:
 
     def __init__(
         self,
-        rule_engine: "RuleEngine",
-        isolation_forest_models: "dict[str, IsolationForest]",
-        autoencoder_model: "AutoEncoderAnomalyModel | None" = None,
-        lightgbm_model: "lgb.LGBMClassifier | None" = None,
-        threat_intel: "ThreatIntelLookup | None" = None,
-        ueba_scorer: "UebaScorer | None" = None,
+        rule_engine: RuleEngine,
+        isolation_forest_models: dict[str, IsolationForest],
+        autoencoder_model: AutoEncoderAnomalyModel | None = None,
+        lightgbm_model: lgb.LGBMClassifier | None = None,
+        threat_intel: ThreatIntelLookup | None = None,
+        ueba_scorer: UebaScorer | None = None,
         confidence_engine: ConfidenceEngine | None = None,
     ) -> None:
         self.rule_engine = rule_engine
@@ -86,10 +86,10 @@ class DetectionEngine:
 
     def run(
         self,
-        canonical_events: "list[CanonicalEvent]",
-        feature_vectors: "list[FeatureVector]",
+        canonical_events: list[CanonicalEvent],
+        feature_vectors: list[FeatureVector],
         if_threshold: float | None = None,
-    ) -> "Iterator[DetectionResult]":
+    ) -> Iterator[DetectionResult]:
         """
         Process events through all detection stages.
 
@@ -120,14 +120,18 @@ class DetectionEngine:
             if len(self._entity_windows[entity_key]) > 8:
                 self._entity_windows[entity_key].pop(0)
 
-            result = self._run_event(event, fv, if_threshold)
+            # prev_fv is the one right before the current fv in the window
+            prev_fv = self._entity_windows[entity_key][-2] if len(self._entity_windows[entity_key]) >= 2 else None
+
+            result = self._run_event(event, fv, if_threshold, prev_fv)
             yield result
 
     def _run_event(
         self,
-        event: "CanonicalEvent",
-        fv: "FeatureVector",
+        event: CanonicalEvent,
+        fv: FeatureVector,
         if_threshold: float | None,
+        prev_fv: FeatureVector | None = None,
     ) -> DetectionResult:
         """Run all detection stages for a single event."""
 
@@ -136,6 +140,7 @@ class DetectionEngine:
         # ----------------------------------------------------------------
         rule_matches = self.rule_engine.evaluate(event)
         sigma_score = self.confidence_engine.compute_from_sigma_count(len(rule_matches))
+        rule_techniques = [m.attack_technique for m in rule_matches if m.attack_technique]
 
         # ----------------------------------------------------------------
         # Stage 2a: AutoEncoder anomaly scoring
@@ -144,7 +149,7 @@ class DetectionEngine:
         ae_is_anomalous = False
         ae_normalized = 0.0
 
-        if self.autoencoder_model is not None and self.autoencoder_model._is_fitted:
+        if self.autoencoder_model is not None and getattr(self.autoencoder_model, "_is_fitted", False):
             try:
                 ae_result = self.autoencoder_model.score_single(fv)
                 ae_raw_score = ae_result.raw_score
@@ -213,21 +218,21 @@ class DetectionEngine:
             lgbm_score=0.0,  # not yet
             ti_score=ti_score,
             ueba_score=ueba_score_val,
+            rule_techniques=rule_techniques,
         )
 
         # ----------------------------------------------------------------
-        # Stage 6: LightGBM (gated: only when preliminary confidence > 0.25)
+        # Stage 6: LightGBM (gated: only when preliminary confidence > 0.20)
         # ----------------------------------------------------------------
-        technique_prediction = None
+        campaign_link_prediction = None
         lgbm_score = 0.0
         predicted_technique: str | None = None
 
-        if pre_confidence.score >= 0.25 and self.lightgbm_model is not None:
+        if (pre_confidence.score >= 0.20 or bool(rule_matches) or ae_is_anomalous or anomaly_score_obj.is_anomalous) and self.lightgbm_model is not None:
             try:
-                from ghostroute.detection.classifier.lightgbm_model import predict_with_shap
-                technique_prediction = predict_with_shap(self.lightgbm_model, fv)
-                lgbm_score = technique_prediction.predicted_probability
-                predicted_technique = technique_prediction.predicted_class
+                campaign_link_prediction = predict_with_shap(self.lightgbm_model, fv, prev_fv)
+                lgbm_score = campaign_link_prediction.predicted_probability
+                predicted_technique = campaign_link_prediction.predicted_class
             except Exception as exc:
                 log.error("lgbm_classification_failed", event_id=event.event_id, error=str(exc))
 
@@ -243,9 +248,10 @@ class DetectionEngine:
             ti_score=ti_score,
             ueba_score=ueba_score_val,
             predicted_technique=predicted_technique,
+            rule_techniques=rule_techniques,
         )
 
-        is_flagged = final_confidence.is_flagged or bool(rule_matches) or ae_is_anomalous
+        is_flagged = final_confidence.is_flagged or bool(rule_matches) or ae_is_anomalous or anomaly_score_obj.is_anomalous
 
         return DetectionResult(
             event_id=event.event_id,
@@ -254,7 +260,8 @@ class DetectionEngine:
             dst_entity=event.dst_entity,
             rule_matches=rule_matches,
             anomaly_score=anomaly_score_obj,
-            technique_prediction=technique_prediction,
+            campaign_link_prediction=campaign_link_prediction,
+            campaign_link_probability=lgbm_score if lgbm_score > 0 else None,
             is_flagged=is_flagged,
             # New enhanced fields
             confidence_score=final_confidence.score,

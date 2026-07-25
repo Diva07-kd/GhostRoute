@@ -23,7 +23,7 @@ from ghostroute.graph.query import get_outgoing_edges_sorted
 from ghostroute.reconstruction.schema import PathHop
 
 if TYPE_CHECKING:
-    from typing import Any
+    pass
 
 log = structlog.get_logger(__name__)
 
@@ -39,6 +39,7 @@ def find_time_respecting_paths(
     max_gap_seconds: int,
     min_hops: int = 2,
     max_path_depth: int = 15,
+    filter_subpaths: bool = True,
 ) -> list[list[PathHop]]:
     """
     Find all time-respecting, loop-free paths of flagged events.
@@ -49,6 +50,7 @@ def find_time_respecting_paths(
     max_gap_seconds: Upper bound on the time difference between consecutive hops.
     min_hops: Minimum number of hops for a valid path (default: 2).
     max_path_depth: Maximum recursion depth for path length (default: 15).
+    filter_subpaths: If True, filters out sub-paths of longer paths (default: True).
 
     Returns
     -------
@@ -60,22 +62,22 @@ def find_time_respecting_paths(
         min_hops=min_hops,
     )
 
-    # 1. Identify all flagged edges as seed candidates
+    # 1. Identify all edges as seed candidates (allowing both benign and flagged edges)
     seeds: list[PathHop] = []
     for u, v, key, data in graph.edges(keys=True, data=True):
-        if data.get("is_flagged", False):
-            ts = _parse_timestamp(data["timestamp"])
-            hop = PathHop(
-                event_id=str(key),
-                src_entity=str(u),
-                dst_entity=str(v),
-                timestamp=ts,
-                event_type=data.get("event_type", "other"),
-                rule_match_ids=list(data.get("rule_match_ids") or []),
-                anomaly_score=data.get("anomaly_score"),
-                predicted_technique=data.get("predicted_technique"),
-            )
-            seeds.append(hop)
+        ts = _parse_timestamp(data["timestamp"])
+        hop = PathHop(
+            event_id=str(key),
+            src_entity=str(u),
+            dst_entity=str(v),
+            timestamp=ts,
+            event_type=data.get("event_type", "other"),
+            rule_match_ids=list(data.get("rule_match_ids") or []),
+            anomaly_score=data.get("anomaly_score"),
+            campaign_link_probability=1.0,  # seed has 1.0 probability
+            transition_confidence=1.0,
+        )
+        seeds.append(hop)
 
     # Sort seeds chronologically
     seeds.sort(key=lambda hop: hop.timestamp)
@@ -97,15 +99,10 @@ def find_time_respecting_paths(
         extended = False
 
         for edge in outgoing_edges:
-            # Condition (a): Edge must be flagged
-            if not edge.get("is_flagged", False):
-                continue
-
             next_node = edge["dst_entity"]
 
-            # Condition (b): Loop avoidance (Constraint 2) - refuse to extend back to visited nodes
-            # We track all visited nodes (both source and destination) to ensure loop-freedom
-            if next_node in visited_nodes:
+            # Condition (b): Loop avoidance - prevent immediate 2-node cycles (A -> B -> A) and self-loops
+            if next_node == curr_node or next_node == last_hop.src_entity:
                 continue
 
             # Condition (c): Time-respecting and temporal gap bound (Constraint 1)
@@ -117,6 +114,24 @@ def find_time_respecting_paths(
             if gap_seconds > max_gap_seconds:
                 continue
 
+            # Retrieve precomputed campaign link probability and transition confidence
+            # Look up TransitionEdge from previous edge to this next edge
+            k_A = last_hop.event_id
+            k_B = edge["event_id"]
+
+            # Find edge A's data in graph to get next_edge_links
+            edge_A_data = graph[last_hop.src_entity][last_hop.dst_entity][k_A]
+            next_edge_links = edge_A_data.get("next_edge_links", {})
+            link_data = next_edge_links.get(k_B)
+
+            if isinstance(link_data, dict):
+                link_prob = float(link_data.get("campaign_link_probability", 0.50))
+                trans_conf = float(link_data.get("transition_confidence", 0.50))
+            else:
+                # Fallback if link_data is a float or missing
+                link_prob = float(link_data) if link_data is not None else 0.50
+                trans_conf = float(edge.get("confidence_score", 0.50))
+
             # Valid extension found
             new_hop = PathHop(
                 event_id=edge["event_id"],
@@ -126,7 +141,8 @@ def find_time_respecting_paths(
                 event_type=edge.get("event_type", "other"),
                 rule_match_ids=list(edge.get("rule_match_ids") or []),
                 anomaly_score=edge.get("anomaly_score"),
-                predicted_technique=edge.get("predicted_technique"),
+                campaign_link_probability=link_prob,
+                transition_confidence=trans_conf,
             )
 
             extended = True
@@ -153,9 +169,27 @@ def find_time_respecting_paths(
             seen_signatures.add(sig)
             unique_paths.append(path)
 
+    # Filter out sub-paths (subsequences) in favor of longer parent paths if requested
+    if filter_subpaths:
+        unique_paths.sort(key=len, reverse=True)
+        final_paths: list[list[PathHop]] = []
+        for path in unique_paths:
+            path_sig = ",".join(hop.event_id for hop in path)
+            is_subpath = False
+            for existing in final_paths:
+                existing_sig = ",".join(hop.event_id for hop in existing)
+                if f",{path_sig}," in f",{existing_sig},":
+                    is_subpath = True
+                    break
+            if not is_subpath:
+                final_paths.append(path)
+        result_paths = final_paths
+    else:
+        result_paths = unique_paths
+
     log.info(
         "path_reconstruction_completed",
         candidate_count=len(reconstructed_paths),
-        unique_filtered_count=len(unique_paths),
+        unique_filtered_count=len(result_paths),
     )
-    return unique_paths
+    return result_paths

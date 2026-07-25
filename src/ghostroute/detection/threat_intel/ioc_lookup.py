@@ -270,7 +270,7 @@ class ThreatIntelLookup:
     # Main scoring entry point
     # ------------------------------------------------------------------
 
-    def score_event(self, event: "CanonicalEvent") -> ThreatScore:
+    def score_event(self, event: CanonicalEvent) -> ThreatScore:
         """
         Compute a ThreatScore for a CanonicalEvent.
 

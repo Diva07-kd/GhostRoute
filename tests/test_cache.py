@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import time
 
-import pytest
-
 from ghostroute.api.services.cache import DataCache
 
 

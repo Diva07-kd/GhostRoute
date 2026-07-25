@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GhostRoute — Architecture Diagram (High Resolution)</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --card-bg: #151d30;
+            --border-color: #2a364f;
+            --accent-cyan: #38bdf8;
+            --accent-green: #34d399;
+            --accent-amber: #fbbf24;
+            --accent-purple: #c084fc;
+            --accent-rose: #f43f5e;
+            --text-primary: #f8fafc;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .toolbar {
+            width: 100%;
+            max-width: 1400px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 1rem 1.5rem;
+            border-radius: 12px;
+            margin-bottom: 1.5rem;
+            box-sizing: border-box;
+        }
+
+        .title {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--accent-cyan);
+        }
+
+        .actions {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%);
+            color: #040914;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            font-size: 0.95rem;
+            font-weight: 700;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 12px rgba(56, 189, 248, 0.25);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(56, 189, 248, 0.4);
+        }
+
+        .btn-purple {
+            background: linear-gradient(135deg, #c084fc 0%, #9333ea 100%);
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(192, 132, 252, 0.25);
+        }
+
+        .diagram-wrapper {
+            width: 100%;
+            max-width: 1400px;
+            background: #060911;
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 2.5rem;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+            overflow-x: auto;
+            box-sizing: border-box;
+        }
+
+        #mermaid-target {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+        }
+
+        /* Customize Mermaid Styles for Maximum Clarity & Text Readability */
+        .node rect, .node polygon, .node circle {
+            stroke-width: 2px !important;
+        }
+
+        .cluster rect {
+            fill: #111827 !important;
+            stroke: #374151 !important;
+            stroke-width: 2px !important;
+            rx: 10px !important;
+        }
+
+        .cluster-label {
+            font-size: 16px !important;
+            font-weight: bold !important;
+            fill: #38bdf8 !important;
+        }
+
+        .edgeLabel {
+            background-color: #0f172a !important;
+            color: #fbbf24 !important;
+            font-size: 13px !important;
+        }
+
+        .nodeLabel {
+            font-size: 15px !important;
+            font-weight: 600 !important;
+            color: #f8fafc !important;
+        }
+    </style>
+</head>
+<body>
+
+<div class="toolbar">
+    <div class="title">GhostRoute — High-Resolution Architecture Diagram</div>
+    <div class="actions">
+        <button class="btn btn-purple" onclick="downloadSVG()">📥 Download SVG</button>
+        <button class="btn" onclick="downloadPNG()">🖼️ Download High-Res PNG Image</button>
+    </div>
+</div>
+
+<div class="diagram-wrapper" id="capture-area">
+    <div id="mermaid-target">
+        <pre class="mermaid">
+%%{init: {
+  'theme': 'base',
+  'themeVariables': {
+    'primaryColor': '#1e293b',
+    'primaryTextColor': '#f8fafc',
+    'primaryBorderColor': '#38bdf8',
+    'lineColor': '#64748b',
+    'secondaryColor': '#0f172a',
+    'tertiaryColor': '#1e1b4b',
+    'fontFamily': 'system-ui, sans-serif',
+    'fontSize': '15px'
+  }
+}}%%
+flowchart TD
+    subgraph P1["Phase 1: Ingestion & Normalization Layer"]
+        A1["Raw Logs: EVTX / LANL / Mordor / GOAD"] --> A2["Adapter Registry & Parser"]
+        A2 --> A3["CanonicalEvent Schema Validation"]
+    end
+
+    subgraph P2["Phase 2: Multi-Dimensional Causal Feature Engineering"]
+        A3 --> B1["EntityProfileStore (Causal Streaming State)"]
+        B1 --> B2["Temporal Extractors (12-dim)"]
+        B1 --> B3["Graph Centrality Extractors (15-dim)"]
+        B1 --> B4["Behaviour Extractors (15-dim)"]
+        B1 --> B5["Process Chain Extractors (10-dim)"]
+        B2 & B3 & B4 & B5 --> B6["FeatureFusion & 60-dim FeatureVector"]
+    end
+
+    subgraph P3["Phase 3: Multi-Stage Hybrid Detection Engine"]
+        A3 & B6 --> C1["Stage 1: Sigma Rule Engine"]
+        B6 --> C2["Stage 2: Isolation Forest Anomaly Model"]
+        B6 --> C3["Stage 3: AutoEncoder Neural Model"]
+        A3 --> C4["Stage 4: Threat Intelligence Lookup"]
+        A3 --> C5["Stage 5: UEBA Behavioral Scorer"]
+        C1 & C2 & C3 & C4 & C5 --> C6["Pre-Classifier Confidence Gate (Score >= 0.20)"]
+        C6 -->|"Score >= 0.20 or Flagged"| C7["Stage 6: LightGBM Campaign Continuity Model"]
+        C1 & C2 & C3 & C4 & C5 & C7 --> C8["Stage 7: Probabilistic Evidence Confidence Model (PECM)"]
+    end
+
+    subgraph P4["Phase 4: Entity-Interaction Graph Construction"]
+        A3 & C8 --> D1["NetworkX MultiDiGraph Construction"]
+        D1 --> D2["Topology Centrality & Community Annotations"]
+        D2 --> D3["Precompute CCM Transition Matrix P(eB|eA)"]
+    end
+
+    subgraph P5["Phase 5: Time-Respecting Path Reconstruction"]
+        D3 --> E1["Time-Respecting DFS Traversal"]
+        E1 --> E2["Temporal Gap (4h) & Immediate Loop Constraints"]
+        E2 --> E3["Route Ranker & Path Confidence Scoring"]
+    end
+
+    subgraph P6["Phase 6: Analyst Evidence Compilation & SOAR"]
+        E3 & C8 --> F1["SHAP Feature Attribution Re-join"]
+        F1 --> F2["Multi-Term Risk Scoring & Tiering (Low/Med/High/Crit)"]
+        F2 --> F3["Analyst Timeline Narrative Generator"]
+        F3 --> F4["SOAR Playbook Automation Triggers"]
+    end
+
+    P1 --> P2 --> P3 --> P4 --> P5 --> P6
+
+    style P1 fill:#0f172a,stroke:#38bdf8,stroke-width:2px;
+    style P2 fill:#0f172a,stroke:#34d399,stroke-width:2px;
+    style P3 fill:#0f172a,stroke:#c084fc,stroke-width:2px;
+    style P4 fill:#0f172a,stroke:#fbbf24,stroke-width:2px;
+    style P5 fill:#0f172a,stroke:#f43f5e,stroke-width:2px;
+    style P6 fill:#0f172a,stroke:#38bdf8,stroke-width:2px;
+        </pre>
+    </div>
+</div>
+
+<script>
+    mermaid.initialize({
+        startOnLoad: true,
+        securityLevel: 'loose'
+    });
+
+    function downloadSVG() {
+        const svg = document.querySelector("#mermaid-target svg");
+        if (!svg) {
+            alert("Diagram is still rendering, please try again in a second.");
+            return;
+        }
+        const svgData = new XMLSerializer().serializeToString(svg);
+        const blob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const downloadLink = document.createElement("a");
+        downloadLink.href = url;
+        downloadLink.download = "GhostRoute_Architecture_Diagram.svg";
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        document.body.removeChild(downloadLink);
+    }
+
+    function downloadPNG() {
+        const svg = document.querySelector("#mermaid-target svg");
+        if (!svg) {
+            alert("Diagram is still rendering, please try again in a second.");
+            return;
+        }
+
+        const svgData = new XMLSerializer().serializeToString(svg);
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        const img = new Image();
+
+        // 3x resolution scale for crystal clear 4K PNG output
+        const scale = 3;
+        const bbox = svg.getBoundingClientRect();
+        canvas.width = (bbox.width + 40) * scale;
+        canvas.height = (bbox.height + 40) * scale;
+
+        const svgBlob = new Blob([svgData], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(svgBlob);
+
+        img.onload = function () {
+            ctx.fillStyle = "#0b0f19";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.scale(scale, scale);
+            ctx.drawImage(img, 20, 20);
+            URL.revokeObjectURL(url);
+
+            const pngUrl = canvas.toDataURL("image/png");
+            const downloadLink = document.createElement("a");
+            downloadLink.href = pngUrl;
+            downloadLink.download = "GhostRoute_Architecture_Diagram.png";
+            document.body.appendChild(downloadLink);
+            downloadLink.click();
+            document.body.removeChild(downloadLink);
+        };
+
+        img.src = url;
+    }
+</script>
+
+</body>
+</html>

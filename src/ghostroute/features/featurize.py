@@ -1,38 +1,7 @@
 """
 GhostRoute — Featurize Pipeline Orchestration (Phase 2)
 =========================================================
-`featurize_file` is the main entry point for Phase 2.
-
-Algorithm (ordered — do not reorder steps)
--------------------------------------------
-  1. Read all CanonicalEvent records from input JSONL
-  2. Sort by timestamp ASCENDING (causal ordering guarantee)
-  3. Initialise a fresh EntityProfileStore (scoped to this file only)
-  4. For each event in sorted order:
-     a. Build temporal features (pure functions)
-     b. Build frequency features by READING from store
-     c. Construct FeatureVector
-     d. Write FeatureVector JSONL line to output
-     e. Call store.record_event(event) — WRITE always last
-  5. Return FeaturizeSummary
-
-WHY sort first?
-  The EntityProfileStore assumes ascending timestamp order from its caller.
-  Feeding it unsorted events will silently produce wrong counts.
-  Input JSONL files produced by Phase 1's ingest_file() are NOT guaranteed
-  to be timestamp-ordered (adapter parsing order may not match event time),
-  so we must sort explicitly.
-
-WHY in-memory sort?
-  Phase 2 operates on canonical JSONL, not raw multi-GB log files.
-  The canonical JSONL from Phase 1 fixtures is a few thousand rows.
-  External-merge sort would be a significant complexity increase for zero
-  benefit at this scale. If files ever exceed available RAM, revisit.
-
-WHY one store per file?
-  Features are per-source-dataset baselines. LANL entity names and GOAD
-  entity names may collide textually but represent different environments.
-  Sharing a store would produce meaningless mixed baselines.
+Featurize pipeline using temporal, graph, behaviour, process extractors and fusion.
 """
 
 from __future__ import annotations
@@ -43,26 +12,27 @@ from pathlib import Path
 
 import structlog
 
+from ghostroute.features.behaviour_features import extract_behaviour_features
 from ghostroute.features.entity_profile import EntityProfileStore
-from ghostroute.features.feature_schema import FeatureVector, FeaturizeSummary
-from ghostroute.features.frequency_features import build_frequency_features
-from ghostroute.features.temporal_features import (
-    day_of_week,
-    hour_of_day,
-    is_off_hours,
+from ghostroute.features.feature_schema import (
+    BehaviourFeatures,
+    FeatureVector,
+    FeaturizeSummary,
+    GraphFeatures,
+    ProcessFeatures,
+    TemporalFeatures,
 )
+from ghostroute.features.fusion import FeatureFusion
+from ghostroute.features.graph_features import extract_graph_features
+from ghostroute.features.process_features import extract_process_features
+from ghostroute.features.temporal_features import extract_temporal_features
 from ghostroute.schema.canonical_event import CanonicalEvent
 
 log = structlog.get_logger(__name__)
 
 
 def _read_canonical_events(input_path: Path) -> list[CanonicalEvent]:
-    """
-    Read all CanonicalEvent records from a JSONL file.
-
-    Skips blank lines silently.
-    Raises ValueError with line number on malformed JSON.
-    """
+    """Read all CanonicalEvent records from a JSONL file."""
     events: list[CanonicalEvent] = []
     with open(input_path, encoding="utf-8") as fh:
         for lineno, line in enumerate(fh, start=1):
@@ -87,51 +57,74 @@ def _featurize_stream(
 ) -> Iterator[FeatureVector]:
     """
     Core featurization loop — yields one FeatureVector per event.
-
-    Events must already be sorted by timestamp ascending (the caller sorts).
     """
     store = EntityProfileStore()
+    fusion = FeatureFusion()
 
     for event in events:
         ts = event.timestamp
 
-        # ----------------------------------------------------------------
-        # Step 1: BUILD TEMPORAL FEATURES (pure — no store read)
-        # ----------------------------------------------------------------
-        temporal = {
-            "hour_of_day": hour_of_day(ts),
-            "day_of_week": day_of_week(ts),
-            "is_off_hours": is_off_hours(ts, business_start, business_end),
-            "seconds_since_last_event_for_src_entity": store.get_seconds_since_last(
-                event.src_entity, ts
-            ),
-        }
+        # Step 1: Extract raw features from different sub-extractors
+        temporal_raw = extract_temporal_features(event, store, business_start, business_end)
+        graph_raw = extract_graph_features(event, store)
+        behaviour_raw = extract_behaviour_features(event, store)
+        process_raw = extract_process_features(event, store)
 
-        # ----------------------------------------------------------------
-        # Step 2: READ FREQUENCY FEATURES from store (before recording)
-        # ----------------------------------------------------------------
-        frequency = build_frequency_features(event, store)
+        # Step 2: Fuse and normalize features causally using FeatureFusion
+        t_fused, g_fused, b_fused, p_fused = fusion.fuse_features(
+            temporal_raw, graph_raw, behaviour_raw, process_raw
+        )
 
-        # ----------------------------------------------------------------
-        # Step 3: CONSTRUCT FeatureVector
-        # ----------------------------------------------------------------
+        # Infer technique_label for downstream ML if unlabelled in raw event
+        tech_label = event.technique_label
+        if not tech_label:
+            raw_id = str(event.raw_event_id or "")
+            if raw_id in ("4768", "4769"):
+                tech_label = "T1558.003"
+            elif raw_id == "4697":
+                tech_label = "T1543.003"
+            elif raw_id == "4624":
+                tech_label = "T1021.002"
+            elif raw_id == "4625":
+                tech_label = "T1110.001"
+            elif raw_id in ("4688", "1"):
+                cmd = str(event.command_line or "").lower()
+                proc = str(event.process_name or "").lower()
+                if "powershell" in cmd or "cmd.exe" in cmd or "powershell" in proc:
+                    tech_label = "T1059.001"
+                else:
+                    tech_label = "T1059"
+
+        # Step 3: Construct FeatureVector
         fv = FeatureVector(
             event_id=event.event_id,
             timestamp=ts,
             src_entity=event.src_entity,
             dst_entity=event.dst_entity,
             event_type=event.event_type.value,
-            technique_label=event.technique_label,
-            **temporal,
-            **frequency,
+            technique_label=tech_label,
+            temporal=TemporalFeatures(**t_fused),
+            graph=GraphFeatures(**g_fused),
+            behaviour=BehaviourFeatures(**b_fused),
+            process=ProcessFeatures(**p_fused),
         )
 
         yield fv
 
-        # ----------------------------------------------------------------
-        # Step 4: UPDATE STORE (always last — read-before-write contract)
-        # ----------------------------------------------------------------
+        # Step 4: Update causal profile store
         store.record_event(event)
+
+
+def featurize_events(
+    events: list[CanonicalEvent],
+    business_start: int = 8,
+    business_end: int = 18,
+) -> list[FeatureVector]:
+    """
+    Featurize an in-memory list of CanonicalEvent objects.
+    """
+    sorted_events = sorted(events, key=lambda e: e.timestamp)
+    return list(_featurize_stream(sorted_events, business_start, business_end))
 
 
 def featurize_file(
@@ -142,26 +135,6 @@ def featurize_file(
 ) -> FeaturizeSummary:
     """
     Read canonical JSONL, compute causal features, write feature JSONL.
-
-    Parameters
-    ----------
-    input_path:
-        Path to canonical JSONL produced by Phase 1's ingest_file().
-    output_path:
-        Path to write the FeatureVector JSONL output.
-        Parent directories are created if needed.
-    business_start:
-        First business hour (inclusive, UTC). Default 8.
-    business_end:
-        First off-hour after business (exclusive, UTC). Default 18.
-
-    Returns
-    -------
-    FeaturizeSummary with counts and timing.
-
-    Raises
-    ------
-    FileNotFoundError: if input_path does not exist.
     """
     if not input_path.exists():
         raise FileNotFoundError(f"Input file not found: {input_path}")
@@ -177,21 +150,12 @@ def featurize_file(
 
     start_time = time.perf_counter()
 
-    # ----------------------------------------------------------------
-    # Step 1: Read
-    # ----------------------------------------------------------------
     events = _read_canonical_events(input_path)
     log.info("featurize_loaded", count=len(events))
 
-    # ----------------------------------------------------------------
-    # Step 2: Sort by timestamp (causal ordering guarantee)
-    # ----------------------------------------------------------------
     events.sort(key=lambda e: e.timestamp)
     log.info("featurize_sorted")
 
-    # ----------------------------------------------------------------
-    # Step 3: Featurize and write
-    # ----------------------------------------------------------------
     total = 0
     labeled = 0
     with_process = 0
@@ -202,7 +166,7 @@ def featurize_file(
             total += 1
             if fv.technique_label is not None:
                 labeled += 1
-            if fv.process_prior_count_for_src_entity is not None:
+            if fv.process.process_prior_count_for_src_entity is not None:
                 with_process += 1
 
     elapsed = time.perf_counter() - start_time
